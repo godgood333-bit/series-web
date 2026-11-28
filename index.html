@@ -12,7 +12,7 @@ header{position:sticky;top:0;z-index:2;background:#0b0b0ff2;border-bottom:1px so
 .bar{max-width:1100px;margin:auto;display:flex;align-items:center;gap:16px;padding:6px 14px;flex-wrap:wrap}
 .logo{font-weight:700;font-size:17px;color:#fff;white-space:nowrap}.logo span{color:#e5484d}
 nav{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0}
-nav button{border:0;background:none;color:#a5a5b3;font-size:13px;padding:6px 9px;white-space:nowrap;border-radius:6px}
+nav a{text-decoration:none}nav button,nav a{border:0;background:none;color:#a5a5b3;font-size:13px;padding:6px 9px;white-space:nowrap;border-radius:6px}
 nav button.on{color:#fff;background:#e5484d}
 @media(max-width:700px){nav{flex-basis:100%;flex-wrap:wrap}.bar{gap:2px}}
 main{max-width:1100px;margin:auto;padding:14px 14px 80px}
@@ -63,6 +63,7 @@ const ok=r=>{if(r.error)throw r.error;return r.data};
 async function load(){
  user=(await db.auth.getSession()).data.session?.user||null;
  cfg=ok(await db.from('settings').select('*').single());
+ menus=ok(await db.from('menus').select('*').order('id'));
  series=ok(await db.from('series').select('*').order('created_at',{ascending:false}));
  eps=ok(await db.from('episodes').select('*').order('n'));
  me=null;unlocks=[];money=[];
@@ -80,7 +81,10 @@ const cover=s=>s.cover_path?`style="background-image:url('${esc(db.storage.from(
 
 const epName=e=>'EP '+e.n+(e.title?' · '+esc(e.title):'');
 const CATS=['โรแมนติก','ดราม่า','แอ็กชัน','ตลก','แฟนตาซี','สยองขวัญ','วาย','การ์ตูน','อื่นๆ'];
-const options=sel=>CATS.map(c=>`<option${c===sel?' selected':''}>${c}</option>`).join('');
+let menus=[];
+const allCats=()=>[...new Set([...CATS,...menus.filter(m=>!m.url).map(m=>m.name)])];
+const options=sel=>[...new Set([...allCats(),sel])].map(c=>`<option${c===sel?' selected':''}>${esc(c)}</option>`).join('');
+function menuPage(){const m=menus.find(x=>'m'+x.id===tab);return `<h2>${esc(m.name)}</h2>`+grid(shown().filter(s=>s.category===m.name),'ยังไม่มีหนังในเมนูนี้')}
 const published=s=>eps.filter(e=>e.series_id===s.id&&e.status==='approved');
 const latest=s=>Math.max(...published(s).map(e=>Date.parse(e.created_at)));
 const card=s=>`<button class="item" data-a="open" data-v="${s.id}"><span class="poster" ${cover(s)}><span class="tag">ฟรี ${Math.min(s.free_count,published(s).length)} ตอน</span></span><span class="name">${esc(s.title)}</span><span class="sub">${esc(s.category)} · ${published(s).length} ตอน</span></button>`;
@@ -94,7 +98,7 @@ function home(){const all=shown(),rec=all.filter(s=>s.featured);
  ${rec.length?'<h2>หนังแนะนำ</h2>'+grid(rec.slice(0,6)):''}<h2>หนังใหม่</h2>${grid(all.slice(0,12))}`}
 const fresh=()=>'<h2>หนังใหม่</h2>'+grid(shown().slice(0,30),'ยังไม่มีหนังใหม่');
 const featured=()=>'<h2>หนังแนะนำ</h2>'+grid(shown().filter(s=>s.featured),'ยังไม่มีหนังแนะนำ');
-const category=()=>`<h2>หมวดหมู่หนัง</h2><div class="chips">${['ทั้งหมด',...CATS].map(c=>btn('cat',c,c,c===cat?'p':'')).join('')}</div>`+grid(shown().filter(s=>cat==='ทั้งหมด'||s.category===cat),'ยังไม่มีหนังในหมวดนี้');
+const category=()=>`<h2>หมวดหมู่หนัง</h2><div class="chips">${['ทั้งหมด',...allCats()].map(c=>btn('cat',esc(c),esc(c),c===cat?'p':'')).join('')}</div>`+grid(shown().filter(s=>cat==='ทั้งหมด'||s.category===cat),'ยังไม่มีหนังในหมวดนี้');
 function detail(){
  const s=series.find(x=>x.id===open);
   const list=eps.filter(e=>e.series_id===open&&e.status==='approved');
@@ -118,7 +122,7 @@ function creator(){
  if(!user)return '<div class="card">เข้าสู่ระบบที่เมนู "บัญชี" ก่อน</div>';
  const mine=series.filter(s=>s.owner===user.id);
  const th={pending:'รออนุมัติ',approved:'เผยแพร่แล้ว',rejected:'ไม่ผ่าน'};
- return `<div class="card"><label>เรื่อง<select id="us">${mine.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('')}<option value="new">+ สร้างเรื่องใหม่</option></select></label>
+ return `<div class="card"><b>เพิ่มตอนต่อไป: เลือกเรื่องเดิม ใส่ชื่อตอนและวิดีโอ</b><label>เรื่อง<select id="us">${mine.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('')}<option value="new">+ สร้างเรื่องใหม่</option></select></label>
  <label>ชื่อเรื่องใหม่<input id="un" maxlength="80"></label>
  <label>หมวดหมู่ (เรื่องใหม่)<select id="ucat">${options('อื่นๆ')}</select></label>
  <label>จำนวนตอนฟรี (เรื่องใหม่)<input id="ufree" type="number" min="0" value="1"></label>
@@ -137,15 +141,18 @@ function admin(){
  return (video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
  +`<h3>รออนุมัติ</h3>`+(wait.map(e=>{const s=series.find(x=>x.id===e.series_id);
   return `<div class="card row"><span>${esc(s.title)} ${epName(e)}</span><span>${btn('play',e.id,'ดู')} ${btn('approve',e.id,'อนุมัติ','p')} ${btn('reject',e.id,'ไม่ผ่าน')}</span></div>`}).join('')||'<div class="card muted">ไม่มี</div>')
+ +`<h3>จัดการเมนู</h3><div class="card"><label>ชื่อเมนู<input id="mn" maxlength="30"></label><label>ลิงก์ (ไม่บังคับ ขึ้นต้น https://) ถ้าเว้นว่างจะเป็นเมนูรวมหนัง<input id="mu" type="url"></label>${btn('addmenu','','เพิ่มเมนู','p')}${menus.map(m=>`<div class="row"><span>${esc(m.name)}${m.url?' (ลิงก์)':''}</span>${btn('delmenu',m.id,'ลบ')}</div>`).join('')}</div>`
  +'<h3>จัดหมวดหมู่และหนังแนะนำ</h3>'+series.map(s=>`<div class="card"><div class="row"><b>${esc(s.title)}</b><span class="muted">${s.featured?'★ แนะนำ':''}</span></div><div class="row"><select id="cat-${s.id}">${options(s.category)}</select>${btn('savecat',s.id,'บันทึกหมวด')}${btn('feature',s.id,s.featured?'เลิกแนะนำ':'ตั้งเป็นแนะนำ')}</div></div>`).join('')
  +`<div class="card">${line('กองทุน VIP ผู้สร้าง',baht(sum(money.filter(r=>r.kind==='vip'),'creator_amount')))}${line('แพลตฟอร์ม (สุทธิ)',baht(sum(money,'platform_amount')))}${line('ค่าแนะนำ',baht(sum(money,'ref_amount')))}</div>`}
 
 function render(){
  const tabs=[['home','หน้าแรก'],['fresh','หนังใหม่'],['featured','หนังแนะนำ'],['category','หมวดหมู่'],['creator','ผู้สร้าง'],['account','บัญชี']];
  if(me?.is_admin)tabs.push(['admin','แอดมิน']);else if(tab==='admin')tab='home';
- $('nav').innerHTML=tabs.map(([k,l])=>btn('tab',k,l,tab===k?'on':'')).join('');
+ tabs.splice(4,0,...menus.map(m=>['m'+m.id,esc(m.name),m.url]));
+ if(!tabs.some(t=>t[0]===tab))tab='home';
+ $('nav').innerHTML=tabs.map(([k,l,url])=>url?`<a href="${esc(url)}" target="_blank" rel="noopener">${l}</a>`:btn('tab',k,l,tab===k?'on':'')).join('');
  $('app').className=open||['creator','account','admin'].includes(tab)?'narrow':'';
- $('app').innerHTML=open?detail():{home,fresh,featured,category,creator,account,admin}[tab]()}
+ $('app').innerHTML=open?detail():({home,fresh,featured,category,creator,account,admin}[tab]||menuPage)()}
 
 async function put(bucket,file){
  const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -191,6 +198,11 @@ const A={
   await load();say('อัปโหลดแล้ว รอแอดมินอนุมัติ')},
  async savesyn(v){ok(await db.rpc('edit_series',{sid:+v,new_synopsis:$('syn-'+v).value.trim()}));await load();say('บันทึกแล้ว')},
  async saveep(v){ok(await db.rpc('edit_episode',{ep:+v,new_title:$('ept-'+v).value.trim()}));await load();say('บันทึกแล้ว')},
+ async addmenu(){const name=$('mn').value.trim(),url=$('mu').value.trim()||null;
+  if(!name)throw new Error('กรุณาใส่ชื่อเมนู');
+  if(url&&!url.startsWith('https://'))throw new Error('ลิงก์ต้องขึ้นต้นด้วย https://');
+  ok(await db.from('menus').insert({name,url}));await load();say('เพิ่มเมนูแล้ว')},
+ async delmenu(v){ok(await db.from('menus').delete().eq('id',+v));await load();say('ลบเมนูแล้ว')},
  async approve(v){ok(await db.rpc('review_episode',{ep:+v,ok:true}));video=null;await load()},
  async reject(v){ok(await db.rpc('review_episode',{ep:+v,ok:false}));video=null;await load()}
 };

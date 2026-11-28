@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เว็บซีรีส์สั้น (ทดลอง)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c0b11;color:#eee;font:15px/1.5 system-ui,"Noto Sans Thai",sans-serif}
+main{max-width:640px;margin:auto;padding:12px 12px 80px}
+nav{position:sticky;top:0;background:#16141f;display:flex;z-index:2}
+nav button{flex:1;border:0;border-radius:0;background:none;color:#999}
+nav button.on{color:#fff;border-bottom:3px solid #8b6cff}
+button,input,select{font:inherit;border-radius:10px;border:1px solid #3a3650;background:#211e2e;color:#eee;padding:9px 12px}
+button{cursor:pointer}
+button:disabled{opacity:.5}
+.p{background:#7657f5;border-color:#7657f5;color:#fff}
+.card{background:#17151f;border:1px solid #2b2839;border-radius:14px;padding:12px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.poster{aspect-ratio:2/3;border-radius:12px;display:flex;align-items:flex-end;padding:8px;font-weight:700;background:#3b2a8c center/cover;text-shadow:0 1px 4px #000;border:0;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.muted{color:#999;font-size:13px;overflow-wrap:anywhere}
+label{display:block;margin:8px 0}
+label input,label select{display:block;width:100%;margin-top:4px}
+video{width:100%;max-height:70vh;background:#000;border-radius:12px}
+#msg{position:fixed;bottom:16px;left:12px;right:12px;max-width:600px;margin:auto;background:#fff;color:#111;padding:10px;border-radius:10px;text-align:center}
+#msg:empty{display:none}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main id="app">กำลังโหลด...</main>
+<div id="msg" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// publishable key เปิดเผยได้ สิทธิ์ถูกคุมด้วย Row Level Security ในฐานข้อมูล
+const db=supabase.createClient('https://kxlvymrxrjfjflsifgaa.supabase.co','sb_publishable_SsYOlO9Ysq4iSDxr0C-A3A_EG4LPyMt');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const baht=n=>Number(n).toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
+const ref=new URLSearchParams(location.search).get('ref');
+let tab='view',user=null,me=null,cfg,series=[],eps=[],unlocks=[],money=[],open=null,video=null,timer,busy=false;
+function say(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',6000)}
+const ok=r=>{if(r.error)throw r.error;return r.data};
+
+async function load(){
+ user=(await db.auth.getSession()).data.session?.user||null;
+ cfg=ok(await db.from('settings').select('*').single());
+ series=ok(await db.from('series').select('*').order('created_at',{ascending:false}));
+ eps=ok(await db.from('episodes').select('*').order('n'));
+ me=null;unlocks=[];money=[];
+ if(user){
+  me=ok(await db.from('profiles').select('*').eq('id',user.id).single());
+  unlocks=ok(await db.from('unlocks').select('episode_id')).map(u=>u.episode_id);
+  money=ok(await db.from('ledger').select('*'));
+ }
+}
+const vip=()=>me&&me.vip_until&&new Date(me.vip_until)>new Date();
+const sum=(rows,k)=>rows.reduce((a,r)=>a+Number(r[k]),0);
+const line=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+const btn=(a,v,label,cls='')=>`<button class="${cls}" data-a="${a}" data-v="${v}">${label}</button>`;
+const cover=s=>s.cover_path?`style="background-image:url('${esc(db.storage.from('covers').getPublicUrl(s.cover_path).data.publicUrl)}')"`:'';
+
+function view(){
+ if(open){const s=series.find(x=>x.id===open);
+  const list=eps.filter(e=>e.series_id===open&&e.status==='approved');
+  return btn('back','','‹ กลับ')+`<h2>${esc(s.title)}</h2>`+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
+  +(video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
+  +(list.map(e=>{const can=e.n<=s.free_count||vip()||unlocks.includes(e.id);
+    return `<div class="card row"><span>EP ${e.n}</span>${btn(can?'play':'unlock',e.id,can?(e.n<=s.free_count?'ดูฟรี':'ดู'):`ปลดล็อก ${cfg.ep_price} เหรียญ`,'p')}</div>`}).join('')||'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')}
+ const shown=series.filter(s=>eps.some(e=>e.series_id===s.id&&e.status==='approved'));
+ return (shown.length?`<div class="grid">${shown.map(s=>`<button class="poster" ${cover(s)} data-a="open" data-v="${s.id}">${esc(s.title)}</button>`).join('')}</div>`:'<div class="card muted">ยังไม่มีเรื่องที่เผยแพร่</div>')}
+
+function account(){
+ if(!user)return `<div class="card"><label>อีเมล<input id="em" type="email" autocomplete="email"></label>
+  <label>รหัสผ่าน (อย่างน้อย 6 ตัว)<input id="pw" type="password"></label>
+  <div class="row">${btn('login','','เข้าสู่ระบบ','p')}${btn('signup','','สมัครสมาชิก')}</div>${ref?'<div class="muted">สมัครผ่านลิงก์แนะนำเพื่อน</div>':''}</div>`;
+ const link=location.origin+location.pathname+'?ref='+me.ref_code;
+ return `<div class="card">${line('อีเมล',esc(user.email))}${line('เหรียญ',me.coins)}${line('VIP',vip()?'ถึง '+new Date(me.vip_until).toLocaleDateString('th-TH'):'ยังไม่สมัคร')}
+ <div class="row">${btn('pay','topup','เติม 50 เหรียญ (ทดสอบ)')}${vip()?'':btn('pay','vip',`VIP ${cfg.vip_price} บาท (ทดสอบ)`,'p')}</div>
+ <div class="muted">โหมดทดสอบ ไม่มีการตัดเงินจริง</div></div>
+ <div class="card"><b>ลิงก์แนะนำเพื่อน</b><div class="muted">${esc(link)}</div>${line('ค่าแนะนำสะสม',baht(sum(money.filter(r=>r.referrer===user.id),'ref_amount')))}</div>
+ ${btn('logout','','ออกจากระบบ')}`}
+
+function creator(){
+ if(!user)return '<div class="card">เข้าสู่ระบบที่เมนู "บัญชี" ก่อน</div>';
+ const mine=series.filter(s=>s.owner===user.id);
+ const th={pending:'รออนุมัติ',approved:'เผยแพร่แล้ว',rejected:'ไม่ผ่าน'};
+ return `<div class="card"><label>เรื่อง<select id="us">${mine.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('')}<option value="new">+ สร้างเรื่องใหม่</option></select></label>
+ <label>ชื่อเรื่องใหม่<input id="un" maxlength="80"></label>
+ <label>จำนวนตอนฟรี (เรื่องใหม่)<input id="ufree" type="number" min="0" value="1"></label>
+ <label>รูปปก (เรื่องใหม่ ไม่บังคับ ไม่เกิน 5 MB)<input id="up" type="file" accept="image/jpeg,image/png,image/webp"></label>
+ <label>วิดีโอ MP4/WebM ไม่เกิน 50 MB<input id="uf" type="file" accept="video/mp4,video/webm"></label>
+ ${btn('upload','','อัปโหลดตอนนี้','p')}</div>
+ <div class="card"><b>ตอนของฉัน</b>${mine.flatMap(s=>eps.filter(e=>e.series_id===s.id).map(e=>line(esc(s.title)+' EP '+e.n,th[e.status]))).join('')||'<div class="muted">ยังไม่มี</div>'}</div>
+ <div class="card">${line('รายได้จากการปลดล็อก',baht(sum(money.filter(r=>r.creator===user.id),'creator_amount')))}<div class="muted">ยอดทดสอบ · ส่วนแบ่ง VIP และการถอนเงินยังไม่ได้ทำ</div></div>`}
+
+function admin(){
+ const wait=eps.filter(e=>e.status==='pending');
+ return (video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
+ +`<h3>รออนุมัติ</h3>`+(wait.map(e=>{const s=series.find(x=>x.id===e.series_id);
+  return `<div class="card row"><span>${esc(s.title)} EP ${e.n}</span><span>${btn('play',e.id,'ดู')} ${btn('approve',e.id,'อนุมัติ','p')} ${btn('reject',e.id,'ไม่ผ่าน')}</span></div>`}).join('')||'<div class="card muted">ไม่มี</div>')
+ +`<div class="card">${line('กองทุน VIP ผู้สร้าง',baht(sum(money.filter(r=>r.kind==='vip'),'creator_amount')))}${line('แพลตฟอร์ม (สุทธิ)',baht(sum(money,'platform_amount')))}${line('ค่าแนะนำ',baht(sum(money,'ref_amount')))}</div>`}
+
+function render(){
+ const tabs=[['view','หน้าแรก'],['creator','ผู้สร้าง'],['account','บัญชี']];
+ if(me?.is_admin)tabs.push(['admin','แอดมิน']);else if(tab==='admin')tab='view';
+ $('nav').innerHTML=tabs.map(([k,l])=>btn('tab',k,l,tab===k?'on':'')).join('');
+ $('app').innerHTML={view,creator,account,admin}[tab]()}
+
+async function put(bucket,file){
+ const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'');
+ ok(await db.storage.from(bucket).upload(path,file));return path}
+
+const A={
+ tab(v){tab=v;open=video=null},
+ open(v){open=+v;video=null},
+ back(){open=video=null},
+ async play(v){const e=eps.find(x=>x.id===+v);
+  video=ok(await db.storage.from('videos').createSignedUrl(e.video_path,3600)).signedUrl},
+ async unlock(v){if(!user){tab='account';return say('กรุณาเข้าสู่ระบบก่อน')}
+  ok(await db.rpc('unlock_episode',{ep:+v}));await load();await A.play(v)},
+ async pay(v){ok(await db.rpc('pay_test',{kind:v}));await load();say('สำเร็จ (ทดสอบ)')},
+ async login(){ok(await db.auth.signInWithPassword({email:$('em').value,password:$('pw').value}));await load()},
+ async signup(){const d=ok(await db.auth.signUp({email:$('em').value,password:$('pw').value,
+   options:{data:{ref},emailRedirectTo:location.origin+location.pathname}}));
+  await load();say(d.session?'สมัครสำเร็จ':'กรุณาตรวจอีเมลเพื่อยืนยัน')},
+ async logout(){ok(await db.auth.signOut());await load()},
+ async upload(){
+  let id=$('us').value;const file=$('uf').files[0],title=$('un').value.trim(),pic=$('up').files[0];
+  if(!file)throw new Error('กรุณาเลือกวิดีโอ');
+  if(file.size>52428800)throw new Error('วิดีโอเกิน 50 MB');
+  if(id==='new'&&!title)throw new Error('กรุณาใส่ชื่อเรื่อง');
+  say('กำลังอัปโหลด อย่าปิดหน้านี้');
+  const free=Math.max(0,parseInt($('ufree').value)||0);
+  const video_path=await put('videos',file);
+  if(id==='new'){const cover_path=pic?await put('covers',pic):null;
+   id=ok(await db.from('series').insert({title,free_count:free,cover_path}).select().single()).id}
+  ok(await db.from('episodes').insert({series_id:+id,video_path}));
+  await load();say('อัปโหลดแล้ว รอแอดมินอนุมัติ')},
+ async approve(v){ok(await db.rpc('review_episode',{ep:+v,ok:true}));video=null;await load()},
+ async reject(v){ok(await db.rpc('review_episode',{ep:+v,ok:false}));video=null;await load()}
+};
+document.addEventListener('click',async ev=>{
+ const el=ev.target.closest('[data-a]');if(!el||busy)return;
+ busy=true;el.disabled=true;
+ try{await A[el.dataset.a](el.dataset.v);render()}
+ catch(e){say('ผิดพลาด: '+e.message);el.disabled=false}
+ busy=false});
+load().then(render).catch(e=>$('app').textContent='โหลดไม่สำเร็จ: '+e.message);
+</script>
+</body>
+</html>

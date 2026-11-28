@@ -26,6 +26,7 @@ h2{font-size:17px;margin:20px 0 10px}
 .item{border:0;background:none;padding:0;text-align:left;min-width:0}
 .poster{position:relative;display:block;aspect-ratio:2/3;border-radius:10px;background:linear-gradient(#3a2a4a,#171720) center/cover}
 .tag{position:absolute;top:6px;left:6px;background:#000b;color:#6ee7a0;font-size:11px;padding:1px 7px;border-radius:5px}
+.poster.big{width:min(220px,65%);margin:14px auto 0}
 .name{display:block;margin-top:6px;font-weight:500;font-size:13px;overflow-wrap:anywhere}
 .sub{display:block;color:#8d8d9b;font-size:11px}
 .slider{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;scrollbar-width:none}.slider::-webkit-scrollbar{display:none}
@@ -70,7 +71,7 @@ const BANKS=['กสิกรไทย','ไทยพาณิชย์','กร
 const price=n=>Number(n).toFixed(2).replace(/\.00$/,'');
 const plans=()=>`<div class="banner"><b>สมัครสมาชิก VIP ดูได้ทุกตอน</b><div class="plans">${[['vip_week','รายสัปดาห์',cfg.vip_week_price,'7 วัน',''],['vip','รายเดือน',cfg.vip_price,'1 เดือน','คุ้มกว่า']].map(([k,n,v,d,t])=>`<button class="plan" data-a="plan" data-v="${k}"><span class="sub">${n}${t?' · '+t:''}</span><span class="price">${v}<small> บาท</small></span><span class="sub">ใช้งาน ${d}</span><span class="play">${vip()?'เป็น VIP แล้ว':'สมัครเลย'}</span></button>`).join('')}</div><div class="sub">โหมดทดสอบ ยังไม่ตัดเงินจริง</div></div>`;
 function sharePanel(){if(!share)return '';const u=encodeURIComponent(share.url);
- return `<div class="card"><b>แชร์เรื่องนี้</b><div class="muted">${esc(share.url)}</div><div class="row">${btn('copyshare','','คัดลอกลิงก์','p')}<a class="share" target="_blank" rel="noopener" href="https://social-plugins.line.me/lineit/share?url=${u}">LINE</a><a class="share" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}">Facebook</a></div><div class="muted">${share.aff?'ลิงก์นี้ฝังรหัส Affiliate ของคุณ มีอายุไม่เกิน 7 วัน':'ลิงก์ธรรมดา ไม่มีค่าคอม สมัคร Affiliate ที่เมนู Affiliate'}</div></div>`}
+ return `<div class="card"><b>แชร์เรื่องนี้</b><div class="muted">${esc(share.url)}</div><div class="row">${navigator.share?btn('nativeshare','','แชร์ผ่านแอป','p'):''}${btn('copyshare','','คัดลอกลิงก์','p')}<a class="share" target="_blank" rel="noopener" href="https://social-plugins.line.me/lineit/share?url=${u}">LINE</a><a class="share" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}">Facebook</a></div><div class="muted">${share.aff?'ลิงก์นี้ฝังรหัส Affiliate ของคุณ มีอายุไม่เกิน 7 วัน':'ลิงก์ธรรมดา ไม่มีค่าคอม สมัคร Affiliate ที่เมนู Affiliate'}</div></div>`}
 const canShare=()=>aff&&aff.status==='active'&&aff.account_no;
 // นับคลิกลิงก์ วันละครั้งต่อเบราว์เซอร์
 async function trackClick(){const c=params.get('ref'),k='click-'+c,day=new Date().toDateString();
@@ -126,7 +127,7 @@ const category=()=>`<h2>หมวดหมู่หนัง</h2><div class="chi
 function detail(){
  const s=series.find(x=>x.id===open);
   const list=eps.filter(e=>e.series_id===open&&e.status==='approved');
-  return btn('back','','‹ กลับ')+`<h2>${esc(s.title)}</h2><div class="row"><span class="muted">${esc(s.category)}</span>${btn('share',s.id,'↗ แชร์')}</div>`+sharePanel()+(s.synopsis?`<p class="syn">${esc(s.synopsis)}</p>`:'')+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
+  return btn('back','','‹ กลับ')+(s.cover_path?`<span class="poster big" role="img" aria-label="รูปปก" ${cover(s)}></span>`:'')+`<h2>${esc(s.title)}</h2><div class="row"><span class="muted">${esc(s.category)}</span>${btn('share',s.id,'↗ แชร์')}</div>`+sharePanel()+(s.synopsis?`<p class="syn">${esc(s.synopsis)}</p>`:'')+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
   +(video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
   +(list.map(e=>{const can=e.n<=s.free_count||vip()||unlocks.includes(e.id);
     return `<div class="card row"><span>${epName(e)}</span>${btn(can?'play':'unlock',e.id,can?(e.n<=s.free_count?'ดูฟรี':'ดู'):`ปลดล็อก ${cfg.ep_price} เหรียญ`,'p')}</div>`}).join('')||'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')+(vip()?'':plans())}
@@ -285,7 +286,11 @@ const A={
  async share(v){const aff_=canShare(),base=location.origin+location.pathname;let url=base+'?s='+v;
   if(aff_){url=base+'?ref='+ok(await db.rpc('share_link',{sid:+v}))+'&s='+v;await load()}
   share={url,aff:aff_}},
- async copyshare(){await navigator.clipboard.writeText(share.url);say('คัดลอกแล้ว')},
+ async copyshare(){try{await navigator.clipboard.writeText(share.url)}catch{
+   const t=document.createElement('textarea');t.value=share.url;document.body.append(t);t.select();const done=document.execCommand('copy');t.remove();
+   if(!done)throw new Error('คัดลอกไม่ได้ กรุณากดค้างที่ลิงก์เพื่อคัดลอก')}
+  say('คัดลอกแล้ว')},
+ async nativeshare(){try{await navigator.share({url:share.url})}catch(e){if(e.name!=='AbortError')throw e}},
  async plan(v){if(!user){tab='account';open=video=null;return say('กรุณาสมัครสมาชิกหรือเข้าสู่ระบบก่อน')}
   if(vip())return say('เป็นสมาชิก VIP อยู่แล้ว');await A.pay(v)},
  async copy(v){await navigator.clipboard.writeText(linkUrl(links.find(l=>l.id===+v)));say('คัดลอกแล้ว')},

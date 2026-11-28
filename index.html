@@ -40,6 +40,7 @@ label{display:block;margin:8px 0}label input,label select,label textarea,textare
 video{display:block;width:100%;max-height:70vh;background:#000;border-radius:12px}
 .syn{white-space:pre-line;overflow-wrap:anywhere}
 .edit{display:flex;gap:6px;align-items:center;margin:6px 0}.edit input{flex:1;min-width:0}.edit span{white-space:nowrap}
+summary{cursor:pointer}.ep{border-top:1px solid #262630;padding:6px 0}
 #msg{position:fixed;bottom:16px;left:12px;right:12px;max-width:600px;margin:auto;background:#fff;color:#111;padding:10px;border-radius:10px;text-align:center;z-index:3}
 #msg:empty{display:none}
 </style>
@@ -119,22 +120,26 @@ function account(){
  <div class="card"><b>ลิงก์แนะนำเพื่อน</b><div class="muted">${esc(link)}</div>${line('ค่าแนะนำสะสม',baht(sum(money.filter(r=>r.referrer===user.id),'ref_amount')))}</div>
  ${btn('logout','','ออกจากระบบ')}`}
 
+const nameFields=(from,count)=>Array.from({length:count},(_,i)=>`<div class="edit"><span>EP ${from+i}</span><input class="newname" maxlength="100" placeholder="ชื่อตอน"></div>`).join('');
+const countOf=id=>Math.min(100,Math.max(0,parseInt($(id).value)||0));
+const names=id=>[...$(id).querySelectorAll('input')].map(i=>i.value.trim());
 function creator(){
  if(!user)return '<div class="card">เข้าสู่ระบบที่เมนู "บัญชี" ก่อน</div>';
  const mine=series.filter(s=>s.owner===user.id);
- const th={pending:'รออนุมัติ',approved:'เผยแพร่แล้ว',rejected:'ไม่ผ่าน'};
- return `<div class="card"><b>เพิ่มตอนต่อไป: เลือกเรื่องเดิม ใส่ชื่อตอนและวิดีโอ</b><label>เรื่อง<select id="us">${mine.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('')}<option value="new">+ สร้างเรื่องใหม่</option></select></label>
- <label>ชื่อเรื่องใหม่<input id="un" maxlength="80"></label>
- <label>หมวดหมู่ (เรื่องใหม่)<select id="ucat">${options('อื่นๆ')}</select></label>
- <label>จำนวนตอนฟรี (เรื่องใหม่)<input id="ufree" type="number" min="0" value="1"></label>
- <label>เรื่องย่อ (เรื่องใหม่)<textarea id="usyn" rows="4" maxlength="1000"></textarea></label>
- <label>รูปปก (เรื่องใหม่ ไม่บังคับ ไม่เกิน 5 MB)<input id="up" type="file" accept="image/jpeg,image/png,image/webp"></label>
- <label>ชื่อตอน<input id="uep" maxlength="100"></label>
- <label>วิดีโอ MP4/WebM ไม่เกิน 50 MB<input id="uf" type="file" accept="video/mp4,video/webm"></label>
- ${btn('upload','','อัปโหลดตอนนี้','p')}</div>
- <div class="card"><b>ตอนของฉัน</b>${mine.flatMap(s=>eps.filter(e=>e.series_id===s.id).map(e=>line(esc(s.title)+' '+epName(e),th[e.status]))).join('')||'<div class="muted">ยังไม่มี</div>'}</div>
- ${mine.length?'<h2>แก้ไขเรื่องย่อและชื่อตอน</h2>':''}${mine.map(s=>`<div class="card"><b>${esc(s.title)}</b><label>เรื่องย่อ<textarea id="syn-${s.id}" rows="4" maxlength="1000">${esc(s.synopsis)}</textarea></label>${btn('savesyn',s.id,'บันทึกเรื่องย่อ')}
- ${eps.filter(e=>e.series_id===s.id).map(e=>`<div class="edit"><span>EP ${e.n}</span><input id="ept-${e.id}" maxlength="100" placeholder="ชื่อตอน" value="${esc(e.title)}">${btn('saveep',e.id,'บันทึก')}</div>`).join('')}</div>`).join('')}
+ const th={draft:'ยังไม่อัปโหลด',pending:'รออนุมัติ',approved:'เผยแพร่แล้ว',rejected:'ไม่ผ่าน อัปใหม่ได้'};
+ return `<h2>เรื่องของฉัน</h2>`+(mine.map(s=>{const list=eps.filter(e=>e.series_id===s.id);
+  return `<details class="card" id="d-${s.id}"${openCards.has(s.id)?' open':''}><summary><b>${esc(s.title)}</b> <span class="muted">${list.filter(e=>e.video_path).length}/${list.length} ตอนมีวิดีโอ</span></summary>
+  <label>เรื่องย่อ<textarea id="syn-${s.id}" rows="3" maxlength="1000">${esc(s.synopsis)}</textarea></label>
+  ${list.map(e=>`<div class="ep"><div class="edit"><span>EP ${e.n}</span><input id="ept-${e.id}" maxlength="100" placeholder="ชื่อตอน" value="${esc(e.title)}"></div><div class="muted">${th[e.status]}</div>${['draft','rejected'].includes(e.status)?`<div class="edit"><input id="f-${e.id}" type="file" accept="video/mp4,video/webm">${btn('upload',e.id,'อัปโหลด','p')}</div>`:''}</div>`).join('')}
+  ${btn('savenames',s.id,'บันทึกชื่อตอนและเรื่องย่อ','p')}
+  <label>เพิ่มจำนวนตอน<input class="count" data-box="more-${s.id}" data-from="${list.length+1}" id="count-${s.id}" type="number" min="0" max="100"></label><div id="more-${s.id}"></div>${btn('addeps',s.id,'เพิ่มตอน')}</details>`}).join('')||'<div class="card muted">ยังไม่มีเรื่อง</div>')
+ +`<h2>สร้างเรื่องใหม่</h2><div class="card"><label>ชื่อเรื่อง<input id="un" maxlength="80"></label>
+ <label>หมวดหมู่<select id="ucat">${options('อื่นๆ')}</select></label>
+ <label>เรื่องย่อ<textarea id="usyn" rows="4" maxlength="1000"></textarea></label>
+ <label>จำนวนตอนฟรี<input id="ufree" type="number" min="0" value="1"></label>
+ <label>รูปปก (ไม่บังคับ ไม่เกิน 5 MB)<input id="up" type="file" accept="image/jpeg,image/png,image/webp"></label>
+ <label>จำนวนตอนทั้งหมด<input class="count" data-box="newnames" data-from="1" id="ucount" type="number" min="1" max="100"></label><div id="newnames"></div>
+ ${btn('create','','สร้างเรื่อง','p')}<div class="muted">สร้างแล้วค่อยอัปโหลดวิดีโอทีละตอน (MP4/WebM ไม่เกิน 50 MB)</div></div>
  <div class="card">${line('รายได้จากการปลดล็อก',baht(sum(money.filter(r=>r.creator===user.id),'creator_amount')))}<div class="muted">ยอดทดสอบ · ส่วนแบ่ง VIP และการถอนเงินยังไม่ได้ทำ</div></div>`}
 
 function admin(){
@@ -167,6 +172,16 @@ setInterval(()=>{const s=$('slider');if(!s||s.children.length<2||document.hidden
 document.addEventListener('scroll',e=>{const s=e.target;if(s.id!=='slider')return;const i=Math.round(s.scrollLeft/s.clientWidth);
  document.querySelectorAll('.dots button').forEach((d,n)=>d.classList.toggle('on',n===i))},true);
 
+const openCards=new Set();
+document.addEventListener('toggle',e=>{const id=+(e.target.id||'').slice(2);if(e.target.tagName==='DETAILS')e.target.open?openCards.add(id):openCards.delete(id)},true);
+document.addEventListener('input',e=>{const t=e.target;if(!t.classList.contains('count'))return;
+ const box=$(t.dataset.box),old=[...box.querySelectorAll('input')].map(i=>i.value);
+ box.innerHTML=nameFields(+t.dataset.from,countOf(t.id));box.querySelectorAll('input').forEach((i,n)=>i.value=old[n]||'')});
+async function saveSeries(sid){
+ ok(await db.rpc('edit_series',{sid,new_synopsis:$('syn-'+sid).value.trim()}));
+ for(const e of eps.filter(x=>x.series_id===sid)){const t=$('ept-'+e.id).value.trim();
+  if(t!==e.title)ok(await db.rpc('edit_episode',{ep:e.id,new_title:t}))}}
+
 const A={
  tab(v){tab=v;open=video=null},
  open(v){open=+v;video=null;scrollTo(0,0)},
@@ -185,20 +200,25 @@ const A={
    options:{data:{ref},emailRedirectTo:location.origin+location.pathname}}));
   await load();say(d.session?'สมัครสำเร็จ':'กรุณาตรวจอีเมลเพื่อยืนยัน')},
  async logout(){ok(await db.auth.signOut());await load()},
- async upload(){
-  let id=$('us').value;const file=$('uf').files[0],title=$('un').value.trim(),pic=$('up').files[0];
+ async create(){
+  const title=$('un').value.trim(),count=countOf('ucount'),pic=$('up').files[0];
+  if(!title)throw new Error('กรุณาใส่ชื่อเรื่อง');
+  if(!count)throw new Error('กรุณาใส่จำนวนตอน');
+  const titles=names('newnames'),free=Math.max(0,parseInt($('ufree').value)||0);
+  const cover_path=pic?await put('covers',pic):null;
+  const id=ok(await db.from('series').insert({title,free_count:free,cover_path,category:$('ucat').value,synopsis:$('usyn').value.trim()}).select().single()).id;
+  openCards.add(id);
+  const r=await db.rpc('add_drafts',{sid:id,titles});await load();ok(r);say('สร้างเรื่องแล้ว อัปโหลดวิดีโอได้เลย')},
+ async addeps(v){if(!countOf('count-'+v))throw new Error('กรุณาใส่จำนวนตอน');
+  ok(await db.rpc('add_drafts',{sid:+v,titles:names('more-'+v)}));await load();say('เพิ่มตอนแล้ว')},
+ async savenames(v){await saveSeries(+v);await load();say('บันทึกแล้ว')},
+ async upload(v){const file=$('f-'+v).files[0],e=eps.find(x=>x.id===+v);
   if(!file)throw new Error('กรุณาเลือกวิดีโอ');
   if(file.size>52428800)throw new Error('วิดีโอเกิน 50 MB');
-  if(id==='new'&&!title)throw new Error('กรุณาใส่ชื่อเรื่อง');
   say('กำลังอัปโหลด อย่าปิดหน้านี้');
-  const free=Math.max(0,parseInt($('ufree').value)||0);
-  const video_path=await put('videos',file);
-  if(id==='new'){const cover_path=pic?await put('covers',pic):null;
-   id=ok(await db.from('series').insert({title,free_count:free,cover_path,category:$('ucat').value,synopsis:$('usyn').value.trim()}).select().single()).id}
-  ok(await db.from('episodes').insert({series_id:+id,video_path,title:$('uep').value.trim()}));
+  await saveSeries(e.series_id);
+  ok(await db.rpc('attach_video',{ep:e.id,path:await put('videos',file)}));
   await load();say('อัปโหลดแล้ว รอแอดมินอนุมัติ')},
- async savesyn(v){ok(await db.rpc('edit_series',{sid:+v,new_synopsis:$('syn-'+v).value.trim()}));await load();say('บันทึกแล้ว')},
- async saveep(v){ok(await db.rpc('edit_episode',{ep:+v,new_title:$('ept-'+v).value.trim()}));await load();say('บันทึกแล้ว')},
  async addcat(){const name=$('cn').value.trim();if(!name)throw new Error('กรุณาใส่ชื่อหมวดหมู่');
   if(categories.some(c=>c.name===name))throw new Error('มีหมวดนี้แล้ว');
   ok(await db.from('categories').insert({name}));await load();say('เพิ่มหมวดหมู่แล้ว')},

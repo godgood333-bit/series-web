@@ -28,8 +28,11 @@ h2{font-size:17px;margin:20px 0 10px}
 .tag{position:absolute;top:6px;left:6px;background:#000b;color:#6ee7a0;font-size:11px;padding:1px 7px;border-radius:5px}
 .name{display:block;margin-top:6px;font-weight:500;font-size:13px;overflow-wrap:anywhere}
 .sub{display:block;color:#8d8d9b;font-size:11px}
-.hero{display:flex;gap:14px;align-items:flex-end;padding:14px;border-radius:14px;background:linear-gradient(120deg,#3b1620,#15151c);border:1px solid #33222a}
-.hero .poster{width:110px;flex:none}.hero h1{margin:0 0 4px;font-size:21px}
+.slider{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;scrollbar-width:none}.slider::-webkit-scrollbar{display:none}
+.hero{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex;gap:14px;align-items:flex-end;text-align:left;padding:14px;border-radius:14px;background:linear-gradient(120deg,#3b1620,#15151c);border:1px solid #33222a}
+.hero .poster{width:120px;flex:none}.info{min-width:0;overflow-wrap:anywhere}.title{display:block;font-size:21px;font-weight:700;margin:2px 0 8px}
+.play{display:inline-block;background:#e5484d;padding:6px 14px;border-radius:8px}
+.dots{display:flex;justify-content:center;gap:6px;margin-top:8px}.dots button{width:8px;height:8px;padding:0;border:0;border-radius:8px;background:#444}.dots button.on{width:22px;background:#e5484d}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.chips button{font-size:12px;padding:4px 11px;border-radius:20px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
 .muted{color:#999;font-size:13px;overflow-wrap:anywhere}
@@ -80,9 +83,11 @@ const latest=s=>Math.max(...published(s).map(e=>Date.parse(e.created_at)));
 const card=s=>`<button class="item" data-a="open" data-v="${s.id}"><span class="poster" ${cover(s)}><span class="tag">ฟรี ${Math.min(s.free_count,published(s).length)} ตอน</span></span><span class="name">${esc(s.title)}</span><span class="sub">${esc(s.category)} · ${published(s).length} ตอน</span></button>`;
 const grid=(list,empty)=>list.length?`<div class="grid">${list.map(card).join('')}</div>`:`<div class="card muted">${empty}</div>`;
 const shown=()=>series.filter(s=>published(s).length).sort((a,b)=>latest(b)-latest(a));
-function home(){const all=shown(),rec=all.filter(s=>s.featured),top=rec[0]||all[0];
- if(!top)return '<div class="card muted">ยังไม่มีเรื่องที่เผยแพร่</div>';
- return `<div class="hero"><span class="poster" ${cover(top)}></span><div><div class="sub">${top.featured?'หนังแนะนำ':'มาใหม่'} · ${esc(top.category)}</div><h1>${esc(top.title)}</h1>${btn('open',top.id,'▶ ดูเลย','p')}</div></div>
+function home(){const all=shown(),rec=all.filter(s=>s.featured);
+ if(!all.length)return '<div class="card muted">ยังไม่มีเรื่องที่เผยแพร่</div>';
+ const slides=all.slice(0,5);
+ return `<div class="slider" id="slider">${slides.map(s=>`<button class="hero" data-a="open" data-v="${s.id}"><span class="poster" ${cover(s)}></span><span class="info"><span class="sub">หนังใหม่ · ${esc(s.category)}</span><span class="title">${esc(s.title)}</span><span class="play">▶ ดูเลย</span></span></button>`).join('')}</div>
+ <div class="dots">${slides.length>1?slides.map((s,i)=>btn('slide',i,'',i?'':'on')).join(''):''}</div>
  ${rec.length?'<h2>หนังแนะนำ</h2>'+grid(rec.slice(0,6)):''}<h2>หนังใหม่</h2>${grid(all.slice(0,12))}`}
 const fresh=()=>'<h2>หนังใหม่</h2>'+grid(shown().slice(0,30),'ยังไม่มีหนังใหม่');
 const featured=()=>'<h2>หนังแนะนำ</h2>'+grid(shown().filter(s=>s.featured),'ยังไม่มีหนังแนะนำ');
@@ -139,10 +144,19 @@ async function put(bucket,file){
  const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'');
  ok(await db.storage.from(bucket).upload(path,file));return path}
 
+function goSlide(i){const s=$('slider');s.scrollTo({left:i*s.clientWidth,behavior:'smooth'})}
+let touched=0;
+for(const t of ['pointerdown','touchstart','wheel'])document.addEventListener(t,e=>{if(e.target.closest?.('.slider,.dots'))touched=Date.now()},{passive:true});
+setInterval(()=>{const s=$('slider');if(!s||s.children.length<2||document.hidden||Date.now()-touched<6000)return;
+ goSlide((Math.round(s.scrollLeft/s.clientWidth)+1)%s.children.length)},4000);
+document.addEventListener('scroll',e=>{const s=e.target;if(s.id!=='slider')return;const i=Math.round(s.scrollLeft/s.clientWidth);
+ document.querySelectorAll('.dots button').forEach((d,n)=>d.classList.toggle('on',n===i))},true);
+
 const A={
  tab(v){tab=v;open=video=null},
  open(v){open=+v;video=null;scrollTo(0,0)},
  cat(v){cat=v},
+ slide(v){goSlide(+v)},
  async savecat(v){const s=series.find(x=>x.id===+v);ok(await db.rpc('admin_set_series',{sid:s.id,cat:$('cat-'+v).value,feat:s.featured}));await load();say('บันทึกแล้ว')},
  async feature(v){const s=series.find(x=>x.id===+v);ok(await db.rpc('admin_set_series',{sid:s.id,cat:$('cat-'+v).value,feat:!s.featured}));await load()},
  back(){open=video=null},
@@ -174,7 +188,7 @@ const A={
 document.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-a]');if(!el||busy)return;
  busy=true;el.disabled=true;
- try{await A[el.dataset.a](el.dataset.v);render()}
+ try{await A[el.dataset.a](el.dataset.v);if(el.dataset.a==='slide')el.disabled=false;else render()}
  catch(e){say('ผิดพลาด: '+e.message);el.disabled=false}
  busy=false});
 load().then(render).catch(e=>$('app').textContent='โหลดไม่สำเร็จ: '+e.message);

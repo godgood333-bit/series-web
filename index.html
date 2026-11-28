@@ -15,7 +15,7 @@ nav{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0}
 nav a{text-decoration:none}nav button,nav a{border:0;background:none;color:#a5a5b3;font-size:13px;padding:6px 9px;white-space:nowrap;border-radius:6px}
 nav button.on{color:#fff;background:#e5484d}
 @media(max-width:700px){nav{flex-basis:100%;flex-wrap:wrap}.bar{gap:2px}}
-main{max-width:1100px;margin:auto;padding:14px 14px 80px}
+main{max-width:1100px;margin:auto;padding:14px 14px 30px;min-height:60vh}
 main.narrow{max-width:640px}
 button,input,select,textarea{font:inherit;border-radius:8px;border:1px solid #33333f;background:#1b1b23;color:#eee;padding:7px 12px}
 button{cursor:pointer}button:disabled{opacity:.5}
@@ -42,9 +42,15 @@ video{display:block;width:100%;max-height:70vh;background:#000;border-radius:12p
 .syn{white-space:pre-line;overflow-wrap:anywhere}
 .edit{display:flex;gap:6px;align-items:center;margin:6px 0}.edit input{flex:1;min-width:0}.edit span{white-space:nowrap}
 summary{cursor:pointer}.ep{border-top:1px solid #262630;padding:6px 0}
-.banner{margin:14px 0;padding:14px;border-radius:14px;background:linear-gradient(120deg,#5a1a26,#2a1c4a);text-align:center}
-.plans{display:flex;gap:10px;margin:10px 0}.plan{flex:1;min-width:0;background:#0b0b0fcc;padding:12px 6px;border-radius:12px}.plan>span{display:block}
-.price{font-size:30px;font-weight:700}.price small{font-size:13px;font-weight:400}.plan .play{display:inline-block;margin-top:8px}
+.banner{margin:28px 0 0;padding:12px;border-radius:14px;background:linear-gradient(120deg,#3b1620,#1d1633);text-align:center}
+.plan{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-top:10px;background:#0b0b0fcc;text-align:left}
+.plan.hot{border:2px solid #ffc53d;margin-top:18px;padding-top:11px}
+.badge{position:absolute;top:-11px;left:12px;background:#ffc53d;color:#111;font-size:11px;font-weight:700;padding:1px 9px;border-radius:10px}
+.price{font-size:20px}.plan .play{padding:3px 12px;white-space:nowrap}
+footer{border-top:1px solid #22222c;padding:18px 14px 80px;text-align:center}
+footer button{border:0;background:none;color:#a5a5b3;font-size:13px;padding:4px 8px}footer a{color:#a5a5b3;font-size:13px;padding:4px 8px;text-decoration:none}
+footer .legal{margin-top:10px;padding-top:10px;border-top:1px solid #22222c}
+ol{padding-left:20px;margin:8px 0}
 a.share{color:#fff;text-decoration:none;border:1px solid #33333f;border-radius:8px;padding:7px 12px}
 .check input{display:inline;width:auto;margin:0 6px 0 0}ul{padding-left:20px;margin:8px 0}
 #msg{position:fixed;bottom:16px;left:12px;right:12px;max-width:600px;margin:auto;background:#fff;color:#111;padding:10px;border-radius:10px;text-align:center;z-index:3}
@@ -54,6 +60,7 @@ a.share{color:#fff;text-decoration:none;border:1px solid #33333f;border-radius:8
 <body>
 <header><div class="bar"><div class="logo">ซีรีส์<span>สั้น</span></div><nav id="nav"></nav></div></header>
 <main id="app">กำลังโหลด...</main>
+<footer id="foot"></footer>
 <div id="msg" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -69,7 +76,8 @@ const ref=params.get('ref')||store('ref');
 let aff=null,links=[],affs=[],share=null;
 const BANKS=['กสิกรไทย','ไทยพาณิชย์','กรุงเทพ','กรุงไทย','กรุงศรีอยุธยา','ทหารไทยธนชาต','ออมสิน','อื่นๆ'];
 const price=n=>Number(n).toFixed(2).replace(/\.00$/,'');
-const plans=()=>`<div class="banner"><b>สมัครสมาชิก VIP ดูได้ทุกตอน</b><div class="plans">${[['vip_week','รายสัปดาห์',cfg.vip_week_price,'7 วัน',''],['vip','รายเดือน',cfg.vip_price,'1 เดือน','คุ้มกว่า']].map(([k,n,v,d,t])=>`<button class="plan" data-a="plan" data-v="${k}"><span class="sub">${n}${t?' · '+t:''}</span><span class="price">${v}<small> บาท</small></span><span class="sub">ใช้งาน ${d}</span><span class="play">${vip()?'เป็น VIP แล้ว':'สมัครเลย'}</span></button>`).join('')}</div><div class="sub">โหมดทดสอบ ยังไม่ตัดเงินจริง</div></div>`;
+const planList=()=>[['vip_week','รายสัปดาห์',cfg.vip_week_price,'7 วัน'],['vip','รายเดือน',cfg.vip_price,'เดือน'],['vip_quarter','ราย 3 เดือน',cfg.vip_quarter_price,'3 เดือน']];
+const plans=()=>`<section class="banner"><b>แพ็กเกจสมาชิก VIP ดูได้ทุกตอน</b>${planList().map(([k,n,v,d])=>`<button class="plan${k==='vip'?' hot':''}" data-a="plan" data-v="${k}">${k==='vip'?'<span class="badge">แพ็กเกจยอดนิยม</span>':''}<span>${n}</span><span><b class="price">${v}</b> บาท / ${d}</span><span class="play">${vip()?'เป็น VIP แล้ว':'สมัคร'}</span></button>`).join('')}<div class="sub">โหมดทดสอบ ยังไม่ตัดเงินจริง</div></section>`;
 function sharePanel(){if(!share)return '';const u=encodeURIComponent(share.url);
  return `<div class="card"><b>แชร์เรื่องนี้</b><div class="muted">${esc(share.url)}</div><div class="row">${navigator.share?btn('nativeshare','','แชร์ผ่านแอป','p'):''}${btn('copyshare','','คัดลอกลิงก์','p')}<a class="share" target="_blank" rel="noopener" href="https://social-plugins.line.me/lineit/share?url=${u}">LINE</a><a class="share" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}">Facebook</a></div><div class="muted">${share.aff?'ลิงก์นี้ฝังรหัส Affiliate ของคุณ มีอายุไม่เกิน 7 วัน':'ลิงก์ธรรมดา ไม่มีค่าคอม สมัคร Affiliate ที่เมนู Affiliate'}</div></div>`}
 const canShare=()=>aff&&aff.status==='active'&&aff.account_no;
@@ -94,6 +102,7 @@ async function load(){
   money=ok(await db.from('ledger').select('*'));
   aff=ok(await db.from('affiliates').select('*').eq('user_id',user.id).maybeSingle());
   links=ok(await db.rpc('link_stats'));
+  if(me.is_admin)reports=ok(await db.from('reports').select('*').order('id',{ascending:false}));
   if(me.is_admin)affs=ok(await db.rpc('admin_affiliates'));
  }
 }
@@ -119,7 +128,6 @@ function home(){const all=shown(),rec=all.filter(s=>s.featured);
  const slides=all.slice(0,5);
  return `<div class="slider" id="slider">${slides.map(s=>`<button class="hero" data-a="open" data-v="${s.id}"><span class="poster" ${cover(s)}></span><span class="info"><span class="sub">หนังใหม่ · ${esc(s.category)}</span><span class="title">${esc(s.title)}</span><span class="play">▶ ดูเลย</span></span></button>`).join('')}</div>
  <div class="dots">${slides.length>1?slides.map((s,i)=>btn('slide',i,'',i?'':'on')).join(''):''}</div>
- ${vip()?'':plans()}
  ${rec.length?'<h2>หนังแนะนำ</h2>'+grid(rec.slice(0,6)):''}<h2>หนังใหม่</h2>${grid(all.slice(0,12))}`}
 const fresh=()=>'<h2>หนังใหม่</h2>'+grid(shown().slice(0,30),'ยังไม่มีหนังใหม่');
 const featured=()=>'<h2>หนังแนะนำ</h2>'+grid(shown().filter(s=>s.featured),'ยังไม่มีหนังแนะนำ');
@@ -130,16 +138,15 @@ function detail(){
   return btn('back','','‹ กลับ')+(s.cover_path?`<span class="poster big" role="img" aria-label="รูปปก" ${cover(s)}></span>`:'')+`<h2>${esc(s.title)}</h2><div class="row"><span class="muted">${esc(s.category)}</span>${btn('share',s.id,'↗ แชร์')}</div>`+sharePanel()+(s.synopsis?`<p class="syn">${esc(s.synopsis)}</p>`:'')+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
   +(video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
   +(list.map(e=>{const can=e.n<=s.free_count||vip()||unlocks.includes(e.id);
-    return `<div class="card row"><span>${epName(e)}</span>${btn(can?'play':'unlock',e.id,can?(e.n<=s.free_count?'ดูฟรี':'ดู'):`ปลดล็อก ${cfg.ep_price} เหรียญ`,'p')}</div>`}).join('')||'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')+(vip()?'':plans())}
+    return `<div class="card row"><span>${epName(e)}</span>${btn(can?'play':'unlock',e.id,can?(e.n<=s.free_count?'ดูฟรี':'ดู'):`ปลดล็อก ${cfg.ep_price} เหรียญ`,'p')}</div>`}).join('')||'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')}
 
 function account(){
- if(!user)return plans()+`<div class="card"><label>อีเมล<input id="em" type="email" autocomplete="email"></label>
+ if(!user)return `<div class="card"><label>อีเมล<input id="em" type="email" autocomplete="email"></label>
   <label>รหัสผ่าน (อย่างน้อย 6 ตัว)<input id="pw" type="password"></label>
   <div class="row">${btn('login','','เข้าสู่ระบบ','p')}${btn('signup','','สมัครสมาชิก')}</div>${ref?'<div class="muted">สมัครผ่านลิงก์ Affiliate</div>':''}</div>`;
  return `<div class="card">${line('อีเมล',esc(user.email))}${line('เหรียญ',me.coins)}${line('VIP',vip()?'ถึง '+new Date(me.vip_until).toLocaleDateString('th-TH'):'ยังไม่สมัคร')}
  <div class="row">${btn('pay','topup','เติม 50 เหรียญ (ทดสอบ)')}</div>
  <div class="muted">โหมดทดสอบ ไม่มีการตัดเงินจริง</div></div>
- ${vip()?'':plans()}
  ${btn('logout','','ออกจากระบบ')}`}
 
 const nameFields=(from,count)=>Array.from({length:count},(_,i)=>`<div class="edit"><span>EP ${from+i}</span><input class="newname" maxlength="100" placeholder="ชื่อตอน"></div>`).join('');
@@ -161,14 +168,14 @@ function creator(){
  <label>จำนวนตอนฟรี<input id="ufree" type="number" min="0" value="1"></label>
  <label>รูปปก (ไม่บังคับ ไม่เกิน 5 MB)<input id="up" type="file" accept="image/jpeg,image/png,image/webp"></label>
  <label>จำนวนตอนทั้งหมด<input class="count" data-box="newnames" data-from="1" id="ucount" type="number" min="1" max="100"></label><div id="newnames"></div>
- ${btn('create','','สร้างเรื่อง','p')}<div class="muted">สร้างแล้วค่อยอัปโหลดวิดีโอทีละตอน (MP4/WebM ไม่เกิน 50 MB)</div></div>`}
+ <label class="check"><input id="uok" type="checkbox"> ฉันมีสิทธิ์ในผลงานนี้ และยอมรับเงื่อนไขการลงหนัง</label>${btn('tab','creatorterms','อ่านเงื่อนไข')} ${btn('create','','สร้างเรื่อง','p')}<div class="muted">สร้างแล้วค่อยอัปโหลดวิดีโอทีละตอน (MP4/WebM ไม่เกิน 50 MB)</div></div>`}
 
 const AS={pending:'รออนุมัติ',active:'ใช้งานได้',suspended:'ระงับ'};
 const linkUrl=l=>location.origin+location.pathname+'?ref='+l.code+(l.series_id?'&s='+l.series_id:'');
 const linkName=l=>l.series_id?(series.find(s=>s.id===l.series_id)?.title||'เรื่องที่ถูกลบ'):'หน้าแรก';
 function terms(){const pct=Number(cfg.ref_pct);
  return `<div class="card"><b>เงื่อนไขรายได้ Affiliate</b><ul>
- <li>ค่าคอม ${pct}% ของค่าสมาชิก VIP: รายสัปดาห์ ${cfg.vip_week_price} บาท ได้ ${price(cfg.vip_week_price*pct/100)} บาท, รายเดือน ${cfg.vip_price} บาท ได้ ${price(cfg.vip_price*pct/100)} บาท</li>
+ <li>ค่าคอม ${pct}% ของค่าสมาชิก VIP: รายสัปดาห์ ${cfg.vip_week_price} บาท ได้ ${price(cfg.vip_week_price*pct/100)} บาท, รายเดือน ${cfg.vip_price} บาท ได้ ${price(cfg.vip_price*pct/100)} บาท, ราย 3 เดือน ${cfg.vip_quarter_price} บาท ได้ ${price(cfg.vip_quarter_price*pct/100)} บาท</li>
  <li>ลิงก์มีอายุ 7 วันนับจากวันสร้าง ผู้ชมต้องสมัครสมาชิกใหม่ผ่านลิงก์ก่อนหมดอายุ</li>
  <li>ได้ค่าคอมจากการจ่าย VIP ทุกครั้งของสมาชิกคนนั้น ภายใน 6 เดือนนับจากวันที่สมัคร</li>
  <li>การเติมเหรียญและปลดล็อกรายตอนไม่นับค่าคอม</li>
@@ -199,24 +206,41 @@ const affAdmin=()=>'<h3>จัดการ Affiliate</h3>'+(affs.map(a=>`<div cl
  <div class="row">${a.status!=='active'?btn('affon',a.user_id,'อนุมัติ/เปิดใช้','p'):''}${a.status!=='suspended'?btn('affoff',a.user_id,'ระงับ'):''}</div>
  ${links.filter(l=>l.owner===a.user_id).length?`<details><summary>ดูรายลิงก์</summary>${links.filter(l=>l.owner===a.user_id).map(l=>line(esc(linkName(l))+' <span class="muted">'+esc(l.code)+'</span>',`คลิก ${l.clicks} · สมัคร ${l.signups}`)).join('')}</details>`:''}</div>`).join('')||'<div class="card muted">ยังไม่มีผู้สมัคร</div>');
 
+let reports=[];
+function subscribe(){return `<h2>สมัครสมาชิก</h2><div class="card"><b>วิธีสมัคร VIP</b><ol><li>สมัครบัญชีด้วยอีเมล หรือเข้าสู่ระบบ</li><li>เลือกแพ็กเกจด้านล่างของหน้านี้</li><li>ชำระเงิน (ตอนนี้เป็นโหมดทดสอบ กดแล้วได้สิทธิ์ทันที)</li><li>ดูได้ทุกตอนจนหมดอายุแพ็กเกจ ตรวจวันหมดอายุได้ที่เมนูบัญชี</li></ol>${user?'':btn('tab','account','สมัครบัญชี / เข้าสู่ระบบ','p')}</div>
+ <div class="card"><b>ช่องทางชำระเงิน</b><ul><li>พร้อมเพย์ / QR: ยังไม่เปิดใช้</li><li>บัตรเครดิต / เดบิต: ยังไม่เปิดใช้</li></ul><div class="muted">ยังไม่ต้องโอนเงินให้ใคร</div></div>
+ <div class="card"><b>ข้อมูลแพ็กเกจ</b>${planList().map(([k,n,v,d])=>line(n,v+' บาท / '+d)).join('')}<div class="muted">ไม่ต่ออายุอัตโนมัติ</div></div>`}
+function copyright(){return `<h2>แจ้งละเมิดลิขสิทธิ์</h2><div class="card">หากพบผลงานของคุณถูกนำมาเผยแพร่โดยไม่ได้รับอนุญาต กรุณาส่งข้อมูลด้านล่าง<ol><li>ผู้แจ้งต้องเป็นเจ้าของลิขสิทธิ์หรือตัวแทนที่ได้รับมอบอำนาจ</li><li>ระบุชื่อเรื่องและตอนบนเว็บนี้ พร้อมลิงก์หรือหลักฐานของผลงานต้นฉบับ</li><li>ทีมงานจะตรวจสอบ และอาจซ่อนเนื้อหาระหว่างตรวจ</li><li>ผู้อัปโหลดมีสิทธิ์ชี้แจงและโต้แย้ง</li><li>การแจ้งข้อมูลเท็จอาจต้องรับผิดตามกฎหมาย</li></ol></div>
+ <div class="card"><label>ชื่อผู้แจ้ง<input id="rn" maxlength="100"></label><label>ช่องทางติดต่อกลับ (อีเมลหรือเบอร์โทร)<input id="rc" maxlength="150"></label><label>ชื่อเรื่องและตอนที่ละเมิด<input id="rw" maxlength="200"></label><label>รายละเอียดและหลักฐาน<textarea id="rd" rows="5" maxlength="2000"></textarea></label>${btn('report','','ส่งเรื่อง','p')}</div>`}
+function creatorterms(){return `<h2>เงื่อนไขการลงหนัง</h2><div class="card"><b>คุณสมบัติและไฟล์</b><ul><li>ต้องสมัครสมาชิกก่อนลงผลงาน</li><li>วิดีโอ MP4 หรือ WebM ไม่เกิน 50 MB ต่อตอน</li><li>รูปปก JPG, PNG หรือ WebP ไม่เกิน 5 MB</li><li>ทุกตอนต้องผ่านการอนุมัติก่อนเผยแพร่</li></ul></div>
+ <div class="card"><b>ลิขสิทธิ์</b><ul><li>ผู้ลงต้องเป็นเจ้าของผลงาน หรือได้รับอนุญาตให้เผยแพร่และหารายได้ ครอบคลุมภาพ เสียง เพลง บท และนักแสดง</li><li>ลิขสิทธิ์ยังเป็นของเจ้าของผลงาน ผู้ลงอนุญาตให้เว็บจัดเก็บ เผยแพร่ และประชาสัมพันธ์ผลงาน</li><li>ผลงานที่ใช้ AI สร้าง ต้องมีสิทธิ์ใช้งานเชิงพาณิชย์ และห้ามใช้ใบหน้าหรือเสียงบุคคลจริงโดยไม่ได้รับความยินยอม</li><li>ผู้ลงรับผิดชอบต่อข้อเรียกร้องที่เกิดจากผลงานของตน</li></ul></div>
+ <div class="card"><b>เนื้อหาต้องห้าม</b><ul><li>สื่อลามกอนาจาร หรือเนื้อหาทางเพศที่เกี่ยวกับเด็ก</li><li>ความรุนแรงโหดร้าย การยุยงให้เกลียดชัง หรือเนื้อหาผิดกฎหมาย</li><li>การหมิ่นประมาทหรือละเมิดความเป็นส่วนตัว</li></ul></div>
+ <div class="card"><b>รายได้และการลบ</b><ul><li>ปลดล็อกรายตอน ผู้ลงได้ ${Number(cfg.creator_pct)}%</li><li>ส่วนแบ่งจาก VIP และรอบการจ่ายเงิน อยู่ระหว่างกำหนด</li><li>เว็บมีสิทธิ์ปฏิเสธ ซ่อน หรือลบผลงานที่ผิดเงื่อนไข และระงับบัญชีที่ทำผิดซ้ำ</li></ul></div>`}
+const reportAdmin=()=>'<h3>เรื่องแจ้งละเมิดลิขสิทธิ์</h3>'+(reports.map(x=>`<div class="card"><b>${esc(x.work)}</b><div class="muted">${esc(x.name)} · ${esc(x.contact)} · ${new Date(x.created_at).toLocaleString('th-TH')}</div><p class="syn">${esc(x.detail)}</p></div>`).join('')||'<div class="card muted">ไม่มี</div>');
+
 function admin(){
  const wait=eps.filter(e=>e.status==='pending');
  return (video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
  +`<h3>รออนุมัติ</h3>`+(wait.map(e=>{const s=series.find(x=>x.id===e.series_id);
   return `<div class="card row"><span>${esc(s.title)} ${epName(e)}</span><span>${btn('play',e.id,'ดู')} ${btn('approve',e.id,'อนุมัติ','p')} ${btn('reject',e.id,'ไม่ผ่าน')}</span></div>`}).join('')||'<div class="card muted">ไม่มี</div>')
  +`<h3>หมวดหมู่หนัง</h3><div class="card"><label>ชื่อหมวดหมู่ใหม่<input id="cn" maxlength="30"></label>${btn('addcat','','เพิ่มหมวดหมู่','p')}${categories.map(c=>`<div class="row"><span>${esc(c.name)}</span>${c.name==='อื่นๆ'?'':btn('delcat',c.id,'ลบ')}</div>`).join('')}</div><h3>จัดการเมนู</h3><div class="card"><label>ชื่อเมนู<input id="mn" maxlength="30"></label><label>ลิงก์ (ไม่บังคับ ขึ้นต้น https://) ถ้าเว้นว่างจะเป็นเมนูรวมหนัง<input id="mu" type="url"></label>${btn('addmenu','','เพิ่มเมนู','p')}${menus.map(m=>`<div class="row"><span>${esc(m.name)}${m.url?' (ลิงก์)':''}</span>${btn('delmenu',m.id,'ลบ')}</div>`).join('')}</div>`
+ +reportAdmin()
  +affAdmin()
  +'<h3>จัดหมวดหมู่และหนังแนะนำ</h3>'+series.map(s=>`<div class="card"><div class="row"><b>${esc(s.title)}</b><span class="muted">${s.featured?'★ แนะนำ':''}</span></div><div class="row"><select id="cat-${s.id}">${options(s.category)}</select>${btn('savecat',s.id,'บันทึกหมวด')}${btn('feature',s.id,s.featured?'เลิกแนะนำ':'ตั้งเป็นแนะนำ')}</div></div>`).join('')
  +`<div class="card">${line('กองทุน VIP ผู้สร้าง',baht(sum(money.filter(r=>r.kind==='vip'),'creator_amount')))}${line('แพลตฟอร์ม (สุทธิ)',baht(sum(money,'platform_amount')))}${line('ค่าแนะนำ',baht(sum(money,'ref_amount')))}</div>`}
 
 function render(){
- const tabs=[['home','หน้าแรก'],['fresh','หนังใหม่'],['featured','หนังแนะนำ'],['category','หมวดหมู่'],['creator','ผู้สร้าง'],['affiliate','Affiliate'],...(user?[['income','รายได้']]:[]),['account','บัญชี']];
+ const tabs=[['home','หน้าแรก'],['fresh','หนังใหม่'],['featured','หนังแนะนำ'],['category','หมวดหมู่'],['subscribe','สมัครสมาชิก'],['creator','ผู้สร้าง'],['affiliate','Affiliate'],...(user?[['income','รายได้']]:[]),['account','บัญชี']];
  if(me?.is_admin)tabs.push(['admin','แอดมิน']);else if(tab==='admin')tab='home';
  tabs.splice(4,0,...menus.map(m=>['m'+m.id,esc(m.name),m.url]));
- if(!tabs.some(t=>t[0]===tab))tab='home';
+ const hidden=['copyright','creatorterms'];
+ if(!tabs.some(t=>t[0]===tab)&&!hidden.includes(tab))tab='home';
  $('nav').innerHTML=tabs.map(([k,l,url])=>url?`<a href="${esc(url)}" target="_blank" rel="noopener">${l}</a>`:btn('tab',k,l,tab===k?'on':'')).join('');
- $('app').className=open||['creator','affiliate','income','account','admin'].includes(tab)?'narrow':'';
- $('app').innerHTML=open?detail():({home,fresh,featured,category,creator,affiliate,income,account,admin}[tab]||menuPage)()}
+ $('app').className=open||['creator','affiliate','income','account','admin','subscribe','copyright','creatorterms'].includes(tab)?'narrow':'';
+ $('app').innerHTML=open?detail():({home,fresh,featured,category,subscribe,copyright,creatorterms,creator,affiliate,income,account,admin}[tab]||menuPage)();
+ // แถบราคาอยู่ท้ายหน้าเสมอ
+ if(open||tab==='subscribe'||(!vip()&&!['creator','affiliate','income','admin','copyright','creatorterms'].includes(tab)))$('app').insertAdjacentHTML('beforeend',plans());
+ $('foot').innerHTML=`<div>${tabs.map(([k,l,url])=>url?`<a href="${esc(url)}" target="_blank" rel="noopener">${l}</a>`:btn('tab',k,l)).join('')}</div><div class="legal">${btn('tab','copyright','แจ้งละเมิดลิขสิทธิ์')}${btn('tab','creatorterms','เงื่อนไขการลงหนัง')}</div>`}
 
 async function put(bucket,file){
  const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -241,7 +265,7 @@ async function saveSeries(sid){
   if(t!==e.title)ok(await db.rpc('edit_episode',{ep:e.id,new_title:t}))}}
 
 const A={
- tab(v){tab=v;open=video=share=null},
+ tab(v){scrollTo(0,0);tab=v;open=video=share=null},
  open(v){open=+v;video=share=null;scrollTo(0,0)},
  cat(v){cat=v},
  slide(v){goSlide(+v)},
@@ -262,6 +286,7 @@ const A={
   const title=$('un').value.trim(),count=countOf('ucount'),pic=$('up').files[0];
   if(!title)throw new Error('กรุณาใส่ชื่อเรื่อง');
   if(!count)throw new Error('กรุณาใส่จำนวนตอน');
+  if(!$('uok').checked)throw new Error('กรุณายอมรับเงื่อนไขการลงหนัง');
   const titles=names('newnames'),free=Math.max(0,parseInt($('ufree').value)||0);
   const cover_path=pic?await put('covers',pic):null;
   const id=ok(await db.from('series').insert({title,free_count:free,cover_path,category:$('ucat').value,synopsis:$('usyn').value.trim()}).select().single()).id;
@@ -296,6 +321,9 @@ const A={
  async copy(v){await navigator.clipboard.writeText(linkUrl(links.find(l=>l.id===+v)));say('คัดลอกแล้ว')},
  async affon(v){ok(await db.rpc('admin_set_affiliate',{uid:v,new_status:'active'}));await load()},
  async affoff(v){ok(await db.rpc('admin_set_affiliate',{uid:v,new_status:'suspended'}));await load()},
+ async report(){const v=id=>$(id).value.trim(),row={name:v('rn'),contact:v('rc'),work:v('rw'),detail:v('rd')};
+  if(Object.values(row).some(x=>!x))throw new Error('กรุณากรอกให้ครบ');
+  ok(await db.from('reports').insert(row));say('ส่งเรื่องแล้ว')},
  async addcat(){const name=$('cn').value.trim();if(!name)throw new Error('กรุณาใส่ชื่อหมวดหมู่');
   if(categories.some(c=>c.name===name))throw new Error('มีหมวดนี้แล้ว');
   ok(await db.from('categories').insert({name}));await load();say('เพิ่มหมวดหมู่แล้ว')},

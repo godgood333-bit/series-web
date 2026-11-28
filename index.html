@@ -53,6 +53,7 @@ footer .legal{margin-top:10px;padding-top:10px;border-top:1px solid #22222c}
 ol{padding-left:20px;margin:8px 0}
 a.share{color:#fff;text-decoration:none;border:1px solid #33333f;border-radius:8px;padding:7px 12px}
 .check input{display:inline;width:auto;margin:0 6px 0 0}ul{padding-left:20px;margin:8px 0}
+.subs{margin-top:8px;align-items:center}.edit select{min-width:0}video::cue{font-family:Prompt,sans-serif}
 #msg{position:fixed;bottom:16px;left:12px;right:12px;max-width:600px;margin:auto;background:#fff;color:#111;padding:10px;border-radius:10px;text-align:center;z-index:3}
 #msg:empty{display:none}
 </style>
@@ -78,6 +79,17 @@ const BANKS=['กสิกรไทย','ไทยพาณิชย์','กร
 const price=n=>Number(n).toFixed(2).replace(/\.00$/,'');
 const planList=()=>[['vip_week','รายสัปดาห์',cfg.vip_week_price,'7 วัน'],['vip','รายเดือน',cfg.vip_price,'เดือน'],['vip_quarter','ราย 3 เดือน',cfg.vip_quarter_price,'3 เดือน']];
 const plans=()=>`<section class="banner"><b>แพ็กเกจสมาชิก VIP ดูได้ทุกตอน</b>${planList().map(([k,n,v,d])=>`<button class="plan${k==='vip'?' hot':''}" data-a="plan" data-v="${k}">${k==='vip'?'<span class="badge">แพ็กเกจยอดนิยม</span>':''}<span>${n}</span><span><b class="price">${v}</b> บาท / ${d}</span><span class="play">${vip()?'เป็น VIP แล้ว':'สมัคร'}</span></button>`).join('')}<div class="sub">โหมดทดสอบ ยังไม่ตัดเงินจริง</div></section>`;
+const LANGS={th:'ไทย',en:'English',zh:'中文',ja:'日本語',ko:'한국어',vi:'Tiếng Việt',id:'Indonesia',es:'Español'};
+let subList=[],tracks=[];
+function toVtt(text){let t=text.replace(/^﻿/,'').replace(/\r\n?/g,'\n').trim();
+ if(!t.startsWith('WEBVTT'))t='WEBVTT\n\n'+t.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g,'$1.$2');
+ if(!/\d{2}:\d{2}[.:]\d{2,3}.*-->/.test(t))throw new Error('ไฟล์ซับไม่ถูกต้อง ต้องเป็น .srt หรือ .vtt');
+ return t+'\n'}
+async function readText(file){const buf=await file.arrayBuffer();
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{return new TextDecoder('windows-874').decode(buf)}}
+async function loadTracks(ep){tracks.forEach(t=>URL.revokeObjectURL(t.url));
+ tracks=ok(await db.from('subtitles').select('lang,vtt').eq('episode_id',ep)).map(s=>({lang:s.lang,url:URL.createObjectURL(new Blob([s.vtt],{type:'text/vtt'}))}))}
+const player=()=>video?`<video src="${esc(video)}" controls autoplay playsinline>${tracks.map(t=>`<track kind="subtitles" srclang="${t.lang}" label="${LANGS[t.lang]}" src="${t.url}"${t.lang==='th'?' default':''}>`).join('')}</video>`+(tracks.length?`<div class="chips subs"><span class="muted">ซับ:</span>${btn('sub','','ปิด')}${tracks.map(t=>btn('sub',t.lang,LANGS[t.lang])).join('')}</div>`:''):'';
 function sharePanel(){if(!share)return '';const u=encodeURIComponent(share.url);
  return `<div class="card"><b>แชร์เรื่องนี้</b><div class="muted">${esc(share.url)}</div><div class="row">${navigator.share?btn('nativeshare','','แชร์ผ่านแอป','p'):''}${btn('copyshare','','คัดลอกลิงก์','p')}<a class="share" target="_blank" rel="noopener" href="https://social-plugins.line.me/lineit/share?url=${u}">LINE</a><a class="share" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}">Facebook</a></div><div class="muted">${share.aff?'ลิงก์นี้ฝังรหัส Affiliate ของคุณ มีอายุไม่เกิน 7 วัน':'ลิงก์ธรรมดา ไม่มีค่าคอม สมัคร Affiliate ที่เมนู Affiliate'}</div></div>`}
 const canShare=()=>aff&&aff.status==='active'&&aff.account_no;
@@ -100,6 +112,7 @@ async function load(){
   me=ok(await db.from('profiles').select('*').eq('id',user.id).single());
   unlocks=ok(await db.from('unlocks').select('episode_id')).map(u=>u.episode_id);
   money=ok(await db.from('ledger').select('*'));
+  subList=ok(await db.from('subtitles').select('episode_id,lang'));
   aff=ok(await db.from('affiliates').select('*').eq('user_id',user.id).maybeSingle());
   links=ok(await db.rpc('link_stats'));
   if(me.is_admin)reports=ok(await db.from('reports').select('*').order('id',{ascending:false}));
@@ -136,7 +149,7 @@ function detail(){
  const s=series.find(x=>x.id===open);
   const list=eps.filter(e=>e.series_id===open&&e.status==='approved');
   return btn('back','','‹ กลับ')+(s.cover_path?`<span class="poster big" role="img" aria-label="รูปปก" ${cover(s)}></span>`:'')+`<h2>${esc(s.title)}</h2><div class="row"><span class="muted">${esc(s.category)}</span>${btn('share',s.id,'↗ แชร์')}</div>`+sharePanel()+(s.synopsis?`<p class="syn">${esc(s.synopsis)}</p>`:'')+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
-  +(video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
+  +player()
   +(list.map(e=>{const can=e.n<=s.free_count||vip()||unlocks.includes(e.id);
     return `<div class="card row"><span>${epName(e)}</span>${btn(can?'play':'unlock',e.id,can?(e.n<=s.free_count?'ดูฟรี':'ดู'):`ปลดล็อก ${cfg.ep_price} เหรียญ`,'p')}</div>`}).join('')||'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')}
 
@@ -159,7 +172,7 @@ function creator(){
  return `<h2>เรื่องของฉัน</h2>`+(mine.map(s=>{const list=eps.filter(e=>e.series_id===s.id);
   return `<details class="card" id="d-${s.id}"${openCards.has(s.id)?' open':''}><summary><b>${esc(s.title)}</b> <span class="muted">${list.filter(e=>e.video_path).length}/${list.length} ตอนมีวิดีโอ</span></summary>
   <label>เรื่องย่อ<textarea id="syn-${s.id}" rows="3" maxlength="1000">${esc(s.synopsis)}</textarea></label>
-  ${list.map(e=>`<div class="ep"><div class="edit"><span>EP ${e.n}</span><input id="ept-${e.id}" maxlength="100" placeholder="ชื่อตอน" value="${esc(e.title)}"></div><div class="muted">${th[e.status]}</div>${['draft','rejected'].includes(e.status)?`<div class="edit"><input id="f-${e.id}" type="file" accept="video/mp4,video/webm">${btn('upload',e.id,'อัปโหลด','p')}</div>`:''}</div>`).join('')}
+  ${list.map(e=>`<div class="ep"><div class="edit"><span>EP ${e.n}</span><input id="ept-${e.id}" maxlength="100" placeholder="ชื่อตอน" value="${esc(e.title)}"></div><div class="muted">${th[e.status]}</div>${['draft','rejected'].includes(e.status)?`<div class="edit"><input id="f-${e.id}" type="file" accept="video/mp4,video/webm">${btn('upload',e.id,'อัปโหลด','p')}</div>`:''}${e.video_path?`<div class="muted">ซับที่มี: ${subList.filter(x=>x.episode_id===e.id).map(x=>LANGS[x.lang]).join(', ')||'ยังไม่มี'}</div><div class="edit"><select id="subl-${e.id}">${Object.entries(LANGS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="subf-${e.id}" type="file" accept=".srt,.vtt">${btn('addsub',e.id,'อัปซับ')}</div>`:''}</div>`).join('')}
   ${btn('savenames',s.id,'บันทึกชื่อตอนและเรื่องย่อ','p')}
   <label>เพิ่มจำนวนตอน<input class="count" data-box="more-${s.id}" data-from="${list.length+1}" id="count-${s.id}" type="number" min="0" max="100"></label><div id="more-${s.id}"></div>${btn('addeps',s.id,'เพิ่มตอน')}</details>`}).join('')||'<div class="card muted">ยังไม่มีเรื่อง</div>')
  +`<h2>สร้างเรื่องใหม่</h2><div class="card"><label>ชื่อเรื่อง<input id="un" maxlength="80"></label>
@@ -220,7 +233,7 @@ const reportAdmin=()=>'<h3>เรื่องแจ้งละเมิดล�
 
 function admin(){
  const wait=eps.filter(e=>e.status==='pending');
- return (video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
+ return player()
  +`<h3>รออนุมัติ</h3>`+(wait.map(e=>{const s=series.find(x=>x.id===e.series_id);
   return `<div class="card row"><span>${esc(s.title)} ${epName(e)}</span><span>${btn('play',e.id,'ดู')} ${btn('approve',e.id,'อนุมัติ','p')} ${btn('reject',e.id,'ไม่ผ่าน')}</span></div>`}).join('')||'<div class="card muted">ไม่มี</div>')
  +`<h3>หมวดหมู่หนัง</h3><div class="card"><label>ชื่อหมวดหมู่ใหม่<input id="cn" maxlength="30"></label>${btn('addcat','','เพิ่มหมวดหมู่','p')}${categories.map(c=>`<div class="row"><span>${esc(c.name)}</span>${c.name==='อื่นๆ'?'':btn('delcat',c.id,'ลบ')}</div>`).join('')}</div><h3>จัดการเมนู</h3><div class="card"><label>ชื่อเมนู<input id="mn" maxlength="30"></label><label>ลิงก์ (ไม่บังคับ ขึ้นต้น https://) ถ้าเว้นว่างจะเป็นเมนูรวมหนัง<input id="mu" type="url"></label>${btn('addmenu','','เพิ่มเมนู','p')}${menus.map(m=>`<div class="row"><span>${esc(m.name)}${m.url?' (ลิงก์)':''}</span>${btn('delmenu',m.id,'ลบ')}</div>`).join('')}</div>`
@@ -273,7 +286,13 @@ const A={
  async feature(v){const s=series.find(x=>x.id===+v);ok(await db.rpc('admin_set_series',{sid:s.id,cat:$('cat-'+v).value,feat:!s.featured}));await load()},
  back(){open=video=share=null},
  async play(v){const e=eps.find(x=>x.id===+v);
-  video=ok(await db.storage.from('videos').createSignedUrl(e.video_path,3600)).signedUrl},
+  video=ok(await db.storage.from('videos').createSignedUrl(e.video_path,3600)).signedUrl;await loadTracks(e.id)},
+ sub(v){for(const t of document.querySelector('video').textTracks)t.mode=t.language===v?'showing':'disabled'},
+ async addsub(v){const file=$('subf-'+v).files[0];if(!file)throw new Error('กรุณาเลือกไฟล์ซับ');
+  if(file.size>600000)throw new Error('ไฟล์ซับใหญ่เกินไป');
+  const sub_lang=$('subl-'+v).value,content=toVtt(await readText(file));
+  await saveSeries(eps.find(x=>x.id===+v).series_id);
+  ok(await db.rpc('save_subtitle',{ep:+v,sub_lang,content}));await load();say('อัปซับ'+LANGS[sub_lang]+'แล้ว')},
  async unlock(v){if(!user){tab='account';return say('กรุณาเข้าสู่ระบบก่อน')}
   ok(await db.rpc('unlock_episode',{ep:+v}));await load();await A.play(v)},
  async pay(v){ok(await db.rpc('pay_test',{kind:v}));await load();say('สำเร็จ (ทดสอบ)')},
@@ -339,7 +358,7 @@ const A={
 document.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-a]');if(!el||busy)return;
  busy=true;el.disabled=true;
- try{await A[el.dataset.a](el.dataset.v);if(el.dataset.a==='slide')el.disabled=false;else render()}
+ try{await A[el.dataset.a](el.dataset.v);if(['slide','sub'].includes(el.dataset.a))el.disabled=false;else render()}
  catch(e){say('ผิดพลาด: '+e.message);el.disabled=false}
  busy=false});
 trackClick().catch(()=>{});

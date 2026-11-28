@@ -17,7 +17,7 @@ nav button.on{color:#fff;background:#e5484d}
 @media(max-width:700px){nav{flex-basis:100%;flex-wrap:wrap}.bar{gap:2px}}
 main{max-width:1100px;margin:auto;padding:14px 14px 80px}
 main.narrow{max-width:640px}
-button,input,select{font:inherit;border-radius:8px;border:1px solid #33333f;background:#1b1b23;color:#eee;padding:7px 12px}
+button,input,select,textarea{font:inherit;border-radius:8px;border:1px solid #33333f;background:#1b1b23;color:#eee;padding:7px 12px}
 button{cursor:pointer}button:disabled{opacity:.5}
 .p{background:#e5484d;border-color:#e5484d;color:#fff}
 h2{font-size:17px;margin:20px 0 10px}
@@ -36,8 +36,10 @@ h2{font-size:17px;margin:20px 0 10px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.chips button{font-size:12px;padding:4px 11px;border-radius:20px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
 .muted{color:#999;font-size:13px;overflow-wrap:anywhere}
-label{display:block;margin:8px 0}label input,label select{display:block;width:100%;margin-top:4px}
+label{display:block;margin:8px 0}label input,label select,label textarea,textarea{display:block;width:100%;margin-top:4px}
 video{display:block;width:100%;max-height:70vh;background:#000;border-radius:12px}
+.syn{white-space:pre-line;overflow-wrap:anywhere}
+.edit{display:flex;gap:6px;align-items:center;margin:6px 0}.edit input{flex:1;min-width:0}.edit span{white-space:nowrap}
 #msg{position:fixed;bottom:16px;left:12px;right:12px;max-width:600px;margin:auto;background:#fff;color:#111;padding:10px;border-radius:10px;text-align:center;z-index:3}
 #msg:empty{display:none}
 </style>
@@ -76,6 +78,7 @@ const line=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
 const btn=(a,v,label,cls='')=>`<button class="${cls}" data-a="${a}" data-v="${v}">${label}</button>`;
 const cover=s=>s.cover_path?`style="background-image:url('${esc(db.storage.from('covers').getPublicUrl(s.cover_path).data.publicUrl)}')"`:'';
 
+const epName=e=>'EP '+e.n+(e.title?' · '+esc(e.title):'');
 const CATS=['โรแมนติก','ดราม่า','แอ็กชัน','ตลก','แฟนตาซี','สยองขวัญ','วาย','การ์ตูน','อื่นๆ'];
 const options=sel=>CATS.map(c=>`<option${c===sel?' selected':''}>${c}</option>`).join('');
 const published=s=>eps.filter(e=>e.series_id===s.id&&e.status==='approved');
@@ -95,10 +98,10 @@ const category=()=>`<h2>หมวดหมู่หนัง</h2><div class="chi
 function detail(){
  const s=series.find(x=>x.id===open);
   const list=eps.filter(e=>e.series_id===open&&e.status==='approved');
-  return btn('back','','‹ กลับ')+`<h2>${esc(s.title)}</h2>`+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
+  return btn('back','','‹ กลับ')+`<h2>${esc(s.title)}</h2><div class="muted">${esc(s.category)}</div>`+(s.synopsis?`<p class="syn">${esc(s.synopsis)}</p>`:'')+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
   +(video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
   +(list.map(e=>{const can=e.n<=s.free_count||vip()||unlocks.includes(e.id);
-    return `<div class="card row"><span>EP ${e.n}</span>${btn(can?'play':'unlock',e.id,can?(e.n<=s.free_count?'ดูฟรี':'ดู'):`ปลดล็อก ${cfg.ep_price} เหรียญ`,'p')}</div>`}).join('')||'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')}
+    return `<div class="card row"><span>${epName(e)}</span>${btn(can?'play':'unlock',e.id,can?(e.n<=s.free_count?'ดูฟรี':'ดู'):`ปลดล็อก ${cfg.ep_price} เหรียญ`,'p')}</div>`}).join('')||'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')}
 
 function account(){
  if(!user)return `<div class="card"><label>อีเมล<input id="em" type="email" autocomplete="email"></label>
@@ -119,17 +122,21 @@ function creator(){
  <label>ชื่อเรื่องใหม่<input id="un" maxlength="80"></label>
  <label>หมวดหมู่ (เรื่องใหม่)<select id="ucat">${options('อื่นๆ')}</select></label>
  <label>จำนวนตอนฟรี (เรื่องใหม่)<input id="ufree" type="number" min="0" value="1"></label>
+ <label>เรื่องย่อ (เรื่องใหม่)<textarea id="usyn" rows="4" maxlength="1000"></textarea></label>
  <label>รูปปก (เรื่องใหม่ ไม่บังคับ ไม่เกิน 5 MB)<input id="up" type="file" accept="image/jpeg,image/png,image/webp"></label>
+ <label>ชื่อตอน<input id="uep" maxlength="100"></label>
  <label>วิดีโอ MP4/WebM ไม่เกิน 50 MB<input id="uf" type="file" accept="video/mp4,video/webm"></label>
  ${btn('upload','','อัปโหลดตอนนี้','p')}</div>
- <div class="card"><b>ตอนของฉัน</b>${mine.flatMap(s=>eps.filter(e=>e.series_id===s.id).map(e=>line(esc(s.title)+' EP '+e.n,th[e.status]))).join('')||'<div class="muted">ยังไม่มี</div>'}</div>
+ <div class="card"><b>ตอนของฉัน</b>${mine.flatMap(s=>eps.filter(e=>e.series_id===s.id).map(e=>line(esc(s.title)+' '+epName(e),th[e.status]))).join('')||'<div class="muted">ยังไม่มี</div>'}</div>
+ ${mine.length?'<h2>แก้ไขเรื่องย่อและชื่อตอน</h2>':''}${mine.map(s=>`<div class="card"><b>${esc(s.title)}</b><label>เรื่องย่อ<textarea id="syn-${s.id}" rows="4" maxlength="1000">${esc(s.synopsis)}</textarea></label>${btn('savesyn',s.id,'บันทึกเรื่องย่อ')}
+ ${eps.filter(e=>e.series_id===s.id).map(e=>`<div class="edit"><span>EP ${e.n}</span><input id="ept-${e.id}" maxlength="100" placeholder="ชื่อตอน" value="${esc(e.title)}">${btn('saveep',e.id,'บันทึก')}</div>`).join('')}</div>`).join('')}
  <div class="card">${line('รายได้จากการปลดล็อก',baht(sum(money.filter(r=>r.creator===user.id),'creator_amount')))}<div class="muted">ยอดทดสอบ · ส่วนแบ่ง VIP และการถอนเงินยังไม่ได้ทำ</div></div>`}
 
 function admin(){
  const wait=eps.filter(e=>e.status==='pending');
  return (video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
  +`<h3>รออนุมัติ</h3>`+(wait.map(e=>{const s=series.find(x=>x.id===e.series_id);
-  return `<div class="card row"><span>${esc(s.title)} EP ${e.n}</span><span>${btn('play',e.id,'ดู')} ${btn('approve',e.id,'อนุมัติ','p')} ${btn('reject',e.id,'ไม่ผ่าน')}</span></div>`}).join('')||'<div class="card muted">ไม่มี</div>')
+  return `<div class="card row"><span>${esc(s.title)} ${epName(e)}</span><span>${btn('play',e.id,'ดู')} ${btn('approve',e.id,'อนุมัติ','p')} ${btn('reject',e.id,'ไม่ผ่าน')}</span></div>`}).join('')||'<div class="card muted">ไม่มี</div>')
  +'<h3>จัดหมวดหมู่และหนังแนะนำ</h3>'+series.map(s=>`<div class="card"><div class="row"><b>${esc(s.title)}</b><span class="muted">${s.featured?'★ แนะนำ':''}</span></div><div class="row"><select id="cat-${s.id}">${options(s.category)}</select>${btn('savecat',s.id,'บันทึกหมวด')}${btn('feature',s.id,s.featured?'เลิกแนะนำ':'ตั้งเป็นแนะนำ')}</div></div>`).join('')
  +`<div class="card">${line('กองทุน VIP ผู้สร้าง',baht(sum(money.filter(r=>r.kind==='vip'),'creator_amount')))}${line('แพลตฟอร์ม (สุทธิ)',baht(sum(money,'platform_amount')))}${line('ค่าแนะนำ',baht(sum(money,'ref_amount')))}</div>`}
 
@@ -179,9 +186,11 @@ const A={
   const free=Math.max(0,parseInt($('ufree').value)||0);
   const video_path=await put('videos',file);
   if(id==='new'){const cover_path=pic?await put('covers',pic):null;
-   id=ok(await db.from('series').insert({title,free_count:free,cover_path,category:$('ucat').value}).select().single()).id}
-  ok(await db.from('episodes').insert({series_id:+id,video_path}));
+   id=ok(await db.from('series').insert({title,free_count:free,cover_path,category:$('ucat').value,synopsis:$('usyn').value.trim()}).select().single()).id}
+  ok(await db.from('episodes').insert({series_id:+id,video_path,title:$('uep').value.trim()}));
   await load();say('อัปโหลดแล้ว รอแอดมินอนุมัติ')},
+ async savesyn(v){ok(await db.rpc('edit_series',{sid:+v,new_synopsis:$('syn-'+v).value.trim()}));await load();say('บันทึกแล้ว')},
+ async saveep(v){ok(await db.rpc('edit_episode',{ep:+v,new_title:$('ept-'+v).value.trim()}));await load();say('บันทึกแล้ว')},
  async approve(v){ok(await db.rpc('review_episode',{ep:+v,ok:true}));video=null;await load()},
  async reject(v){ok(await db.rpc('review_episode',{ep:+v,ok:false}));video=null;await load()}
 };

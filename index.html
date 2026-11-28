@@ -63,6 +63,7 @@ const ok=r=>{if(r.error)throw r.error;return r.data};
 async function load(){
  user=(await db.auth.getSession()).data.session?.user||null;
  cfg=ok(await db.from('settings').select('*').single());
+ categories=ok(await db.from('categories').select('*').order('id'));
  menus=ok(await db.from('menus').select('*').order('id'));
  series=ok(await db.from('series').select('*').order('created_at',{ascending:false}));
  eps=ok(await db.from('episodes').select('*').order('n'));
@@ -80,9 +81,9 @@ const btn=(a,v,label,cls='')=>`<button class="${cls}" data-a="${a}" data-v="${v}
 const cover=s=>s.cover_path?`style="background-image:url('${esc(db.storage.from('covers').getPublicUrl(s.cover_path).data.publicUrl)}')"`:'';
 
 const epName=e=>'EP '+e.n+(e.title?' · '+esc(e.title):'');
-const CATS=['โรแมนติก','ดราม่า','แอ็กชัน','ตลก','แฟนตาซี','สยองขวัญ','วาย','การ์ตูน','อื่นๆ'];
+let categories=[];
 let menus=[];
-const allCats=()=>[...new Set([...CATS,...menus.filter(m=>!m.url).map(m=>m.name)])];
+const allCats=()=>[...new Set([...categories.map(c=>c.name),...menus.filter(m=>!m.url).map(m=>m.name)])];
 const options=sel=>[...new Set([...allCats(),sel])].map(c=>`<option${c===sel?' selected':''}>${esc(c)}</option>`).join('');
 function menuPage(){const m=menus.find(x=>'m'+x.id===tab);return `<h2>${esc(m.name)}</h2>`+grid(shown().filter(s=>s.category===m.name),'ยังไม่มีหนังในเมนูนี้')}
 const published=s=>eps.filter(e=>e.series_id===s.id&&e.status==='approved');
@@ -141,7 +142,7 @@ function admin(){
  return (video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
  +`<h3>รออนุมัติ</h3>`+(wait.map(e=>{const s=series.find(x=>x.id===e.series_id);
   return `<div class="card row"><span>${esc(s.title)} ${epName(e)}</span><span>${btn('play',e.id,'ดู')} ${btn('approve',e.id,'อนุมัติ','p')} ${btn('reject',e.id,'ไม่ผ่าน')}</span></div>`}).join('')||'<div class="card muted">ไม่มี</div>')
- +`<h3>จัดการเมนู</h3><div class="card"><label>ชื่อเมนู<input id="mn" maxlength="30"></label><label>ลิงก์ (ไม่บังคับ ขึ้นต้น https://) ถ้าเว้นว่างจะเป็นเมนูรวมหนัง<input id="mu" type="url"></label>${btn('addmenu','','เพิ่มเมนู','p')}${menus.map(m=>`<div class="row"><span>${esc(m.name)}${m.url?' (ลิงก์)':''}</span>${btn('delmenu',m.id,'ลบ')}</div>`).join('')}</div>`
+ +`<h3>หมวดหมู่หนัง</h3><div class="card"><label>ชื่อหมวดหมู่ใหม่<input id="cn" maxlength="30"></label>${btn('addcat','','เพิ่มหมวดหมู่','p')}${categories.map(c=>`<div class="row"><span>${esc(c.name)}</span>${c.name==='อื่นๆ'?'':btn('delcat',c.id,'ลบ')}</div>`).join('')}</div><h3>จัดการเมนู</h3><div class="card"><label>ชื่อเมนู<input id="mn" maxlength="30"></label><label>ลิงก์ (ไม่บังคับ ขึ้นต้น https://) ถ้าเว้นว่างจะเป็นเมนูรวมหนัง<input id="mu" type="url"></label>${btn('addmenu','','เพิ่มเมนู','p')}${menus.map(m=>`<div class="row"><span>${esc(m.name)}${m.url?' (ลิงก์)':''}</span>${btn('delmenu',m.id,'ลบ')}</div>`).join('')}</div>`
  +'<h3>จัดหมวดหมู่และหนังแนะนำ</h3>'+series.map(s=>`<div class="card"><div class="row"><b>${esc(s.title)}</b><span class="muted">${s.featured?'★ แนะนำ':''}</span></div><div class="row"><select id="cat-${s.id}">${options(s.category)}</select>${btn('savecat',s.id,'บันทึกหมวด')}${btn('feature',s.id,s.featured?'เลิกแนะนำ':'ตั้งเป็นแนะนำ')}</div></div>`).join('')
  +`<div class="card">${line('กองทุน VIP ผู้สร้าง',baht(sum(money.filter(r=>r.kind==='vip'),'creator_amount')))}${line('แพลตฟอร์ม (สุทธิ)',baht(sum(money,'platform_amount')))}${line('ค่าแนะนำ',baht(sum(money,'ref_amount')))}</div>`}
 
@@ -198,6 +199,10 @@ const A={
   await load();say('อัปโหลดแล้ว รอแอดมินอนุมัติ')},
  async savesyn(v){ok(await db.rpc('edit_series',{sid:+v,new_synopsis:$('syn-'+v).value.trim()}));await load();say('บันทึกแล้ว')},
  async saveep(v){ok(await db.rpc('edit_episode',{ep:+v,new_title:$('ept-'+v).value.trim()}));await load();say('บันทึกแล้ว')},
+ async addcat(){const name=$('cn').value.trim();if(!name)throw new Error('กรุณาใส่ชื่อหมวดหมู่');
+  if(categories.some(c=>c.name===name))throw new Error('มีหมวดนี้แล้ว');
+  ok(await db.from('categories').insert({name}));await load();say('เพิ่มหมวดหมู่แล้ว')},
+ async delcat(v){ok(await db.from('categories').delete().eq('id',+v));await load();say('ลบหมวดหมู่แล้ว')},
  async addmenu(){const name=$('mn').value.trim(),url=$('mu').value.trim()||null;
   if(!name)throw new Error('กรุณาใส่ชื่อเมนู');
   if(url&&!url.startsWith('https://'))throw new Error('ลิงก์ต้องขึ้นต้นด้วย https://');

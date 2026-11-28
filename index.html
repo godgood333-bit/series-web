@@ -4,31 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>เว็บซีรีส์สั้น (ทดลอง)</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0c0b11;color:#eee;font:15px/1.5 system-ui,"Noto Sans Thai",sans-serif}
-main{max-width:640px;margin:auto;padding:12px 12px 80px}
-nav{position:sticky;top:0;background:#16141f;display:flex;z-index:2}
-nav button{flex:1;border:0;border-radius:0;background:none;color:#999}
-nav button.on{color:#fff;border-bottom:3px solid #8b6cff}
-button,input,select{font:inherit;border-radius:10px;border:1px solid #3a3650;background:#211e2e;color:#eee;padding:9px 12px}
-button{cursor:pointer}
-button:disabled{opacity:.5}
-.p{background:#7657f5;border-color:#7657f5;color:#fff}
-.card{background:#17151f;border:1px solid #2b2839;border-radius:14px;padding:12px;margin:10px 0}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.poster{aspect-ratio:2/3;border-radius:12px;display:flex;align-items:flex-end;padding:8px;font-weight:700;background:#3b2a8c center/cover;text-shadow:0 1px 4px #000;border:0;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+body{margin:0;background:#0b0b0f;color:#eee;font:14px/1.5 Prompt,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:#0b0b0ff2;border-bottom:1px solid #22222c}
+.bar{max-width:1100px;margin:auto;display:flex;align-items:center;gap:16px;padding:6px 14px;flex-wrap:wrap}
+.logo{font-weight:700;font-size:17px;color:#fff;white-space:nowrap}.logo span{color:#e5484d}
+nav{display:flex;gap:2px;overflow-x:auto;flex:1;min-width:0}
+nav button{border:0;background:none;color:#a5a5b3;font-size:13px;padding:6px 9px;white-space:nowrap;border-radius:6px}
+nav button.on{color:#fff;background:#e5484d}
+@media(max-width:700px){nav{flex-basis:100%;flex-wrap:wrap}.bar{gap:2px}}
+main{max-width:1100px;margin:auto;padding:14px 14px 80px}
+main.narrow{max-width:640px}
+button,input,select{font:inherit;border-radius:8px;border:1px solid #33333f;background:#1b1b23;color:#eee;padding:7px 12px}
+button{cursor:pointer}button:disabled{opacity:.5}
+.p{background:#e5484d;border-color:#e5484d;color:#fff}
+h2{font-size:17px;margin:20px 0 10px}
+.card{background:#15151c;border:1px solid #262630;border-radius:12px;padding:12px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:14px 10px}
+.item{border:0;background:none;padding:0;text-align:left;min-width:0}
+.poster{position:relative;display:block;aspect-ratio:2/3;border-radius:10px;background:linear-gradient(#3a2a4a,#171720) center/cover}
+.tag{position:absolute;top:6px;left:6px;background:#000b;color:#6ee7a0;font-size:11px;padding:1px 7px;border-radius:5px}
+.name{display:block;margin-top:6px;font-weight:500;font-size:13px;overflow-wrap:anywhere}
+.sub{display:block;color:#8d8d9b;font-size:11px}
+.hero{display:flex;gap:14px;align-items:flex-end;padding:14px;border-radius:14px;background:linear-gradient(120deg,#3b1620,#15151c);border:1px solid #33222a}
+.hero .poster{width:110px;flex:none}.hero h1{margin:0 0 4px;font-size:21px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.chips button{font-size:12px;padding:4px 11px;border-radius:20px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
 .muted{color:#999;font-size:13px;overflow-wrap:anywhere}
-label{display:block;margin:8px 0}
-label input,label select{display:block;width:100%;margin-top:4px}
-video{width:100%;max-height:70vh;background:#000;border-radius:12px}
-#msg{position:fixed;bottom:16px;left:12px;right:12px;max-width:600px;margin:auto;background:#fff;color:#111;padding:10px;border-radius:10px;text-align:center}
+label{display:block;margin:8px 0}label input,label select{display:block;width:100%;margin-top:4px}
+video{display:block;width:100%;max-height:70vh;background:#000;border-radius:12px}
+#msg{position:fixed;bottom:16px;left:12px;right:12px;max-width:600px;margin:auto;background:#fff;color:#111;padding:10px;border-radius:10px;text-align:center;z-index:3}
 #msg:empty{display:none}
 </style>
 </head>
 <body>
-<nav id="nav"></nav>
+<header><div class="bar"><div class="logo">ซีรีส์<span>สั้น</span></div><nav id="nav"></nav></div></header>
 <main id="app">กำลังโหลด...</main>
 <div id="msg" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -39,7 +51,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const baht=n=>Number(n).toLocaleString('th-TH',{maximumFractionDigits:2})+' บาท';
 const ref=new URLSearchParams(location.search).get('ref');
-let tab='view',user=null,me=null,cfg,series=[],eps=[],unlocks=[],money=[],open=null,video=null,timer,busy=false;
+let cat='ทั้งหมด',tab='home',user=null,me=null,cfg,series=[],eps=[],unlocks=[],money=[],open=null,video=null,timer,busy=false;
 function say(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',6000)}
 const ok=r=>{if(r.error)throw r.error;return r.data};
 
@@ -61,15 +73,27 @@ const line=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
 const btn=(a,v,label,cls='')=>`<button class="${cls}" data-a="${a}" data-v="${v}">${label}</button>`;
 const cover=s=>s.cover_path?`style="background-image:url('${esc(db.storage.from('covers').getPublicUrl(s.cover_path).data.publicUrl)}')"`:'';
 
-function view(){
- if(open){const s=series.find(x=>x.id===open);
+const CATS=['โรแมนติก','ดราม่า','แอ็กชัน','ตลก','แฟนตาซี','สยองขวัญ','วาย','การ์ตูน','อื่นๆ'];
+const options=sel=>CATS.map(c=>`<option${c===sel?' selected':''}>${c}</option>`).join('');
+const published=s=>eps.filter(e=>e.series_id===s.id&&e.status==='approved');
+const latest=s=>Math.max(...published(s).map(e=>Date.parse(e.created_at)));
+const card=s=>`<button class="item" data-a="open" data-v="${s.id}"><span class="poster" ${cover(s)}><span class="tag">ฟรี ${Math.min(s.free_count,published(s).length)} ตอน</span></span><span class="name">${esc(s.title)}</span><span class="sub">${esc(s.category)} · ${published(s).length} ตอน</span></button>`;
+const grid=(list,empty)=>list.length?`<div class="grid">${list.map(card).join('')}</div>`:`<div class="card muted">${empty}</div>`;
+const shown=()=>series.filter(s=>published(s).length).sort((a,b)=>latest(b)-latest(a));
+function home(){const all=shown(),rec=all.filter(s=>s.featured),top=rec[0]||all[0];
+ if(!top)return '<div class="card muted">ยังไม่มีเรื่องที่เผยแพร่</div>';
+ return `<div class="hero"><span class="poster" ${cover(top)}></span><div><div class="sub">${top.featured?'หนังแนะนำ':'มาใหม่'} · ${esc(top.category)}</div><h1>${esc(top.title)}</h1>${btn('open',top.id,'▶ ดูเลย','p')}</div></div>
+ ${rec.length?'<h2>หนังแนะนำ</h2>'+grid(rec.slice(0,6)):''}<h2>หนังใหม่</h2>${grid(all.slice(0,12))}`}
+const fresh=()=>'<h2>หนังใหม่</h2>'+grid(shown().slice(0,30),'ยังไม่มีหนังใหม่');
+const featured=()=>'<h2>หนังแนะนำ</h2>'+grid(shown().filter(s=>s.featured),'ยังไม่มีหนังแนะนำ');
+const category=()=>`<h2>หมวดหมู่หนัง</h2><div class="chips">${['ทั้งหมด',...CATS].map(c=>btn('cat',c,c,c===cat?'p':'')).join('')}</div>`+grid(shown().filter(s=>cat==='ทั้งหมด'||s.category===cat),'ยังไม่มีหนังในหมวดนี้');
+function detail(){
+ const s=series.find(x=>x.id===open);
   const list=eps.filter(e=>e.series_id===open&&e.status==='approved');
   return btn('back','','‹ กลับ')+`<h2>${esc(s.title)}</h2>`+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
   +(video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
   +(list.map(e=>{const can=e.n<=s.free_count||vip()||unlocks.includes(e.id);
     return `<div class="card row"><span>EP ${e.n}</span>${btn(can?'play':'unlock',e.id,can?(e.n<=s.free_count?'ดูฟรี':'ดู'):`ปลดล็อก ${cfg.ep_price} เหรียญ`,'p')}</div>`}).join('')||'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')}
- const shown=series.filter(s=>eps.some(e=>e.series_id===s.id&&e.status==='approved'));
- return (shown.length?`<div class="grid">${shown.map(s=>`<button class="poster" ${cover(s)} data-a="open" data-v="${s.id}">${esc(s.title)}</button>`).join('')}</div>`:'<div class="card muted">ยังไม่มีเรื่องที่เผยแพร่</div>')}
 
 function account(){
  if(!user)return `<div class="card"><label>อีเมล<input id="em" type="email" autocomplete="email"></label>
@@ -88,6 +112,7 @@ function creator(){
  const th={pending:'รออนุมัติ',approved:'เผยแพร่แล้ว',rejected:'ไม่ผ่าน'};
  return `<div class="card"><label>เรื่อง<select id="us">${mine.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('')}<option value="new">+ สร้างเรื่องใหม่</option></select></label>
  <label>ชื่อเรื่องใหม่<input id="un" maxlength="80"></label>
+ <label>หมวดหมู่ (เรื่องใหม่)<select id="ucat">${options('อื่นๆ')}</select></label>
  <label>จำนวนตอนฟรี (เรื่องใหม่)<input id="ufree" type="number" min="0" value="1"></label>
  <label>รูปปก (เรื่องใหม่ ไม่บังคับ ไม่เกิน 5 MB)<input id="up" type="file" accept="image/jpeg,image/png,image/webp"></label>
  <label>วิดีโอ MP4/WebM ไม่เกิน 50 MB<input id="uf" type="file" accept="video/mp4,video/webm"></label>
@@ -100,13 +125,15 @@ function admin(){
  return (video?`<video src="${esc(video)}" controls autoplay playsinline></video>`:'')
  +`<h3>รออนุมัติ</h3>`+(wait.map(e=>{const s=series.find(x=>x.id===e.series_id);
   return `<div class="card row"><span>${esc(s.title)} EP ${e.n}</span><span>${btn('play',e.id,'ดู')} ${btn('approve',e.id,'อนุมัติ','p')} ${btn('reject',e.id,'ไม่ผ่าน')}</span></div>`}).join('')||'<div class="card muted">ไม่มี</div>')
+ +'<h3>จัดหมวดหมู่และหนังแนะนำ</h3>'+series.map(s=>`<div class="card"><div class="row"><b>${esc(s.title)}</b><span class="muted">${s.featured?'★ แนะนำ':''}</span></div><div class="row"><select id="cat-${s.id}">${options(s.category)}</select>${btn('savecat',s.id,'บันทึกหมวด')}${btn('feature',s.id,s.featured?'เลิกแนะนำ':'ตั้งเป็นแนะนำ')}</div></div>`).join('')
  +`<div class="card">${line('กองทุน VIP ผู้สร้าง',baht(sum(money.filter(r=>r.kind==='vip'),'creator_amount')))}${line('แพลตฟอร์ม (สุทธิ)',baht(sum(money,'platform_amount')))}${line('ค่าแนะนำ',baht(sum(money,'ref_amount')))}</div>`}
 
 function render(){
- const tabs=[['view','หน้าแรก'],['creator','ผู้สร้าง'],['account','บัญชี']];
- if(me?.is_admin)tabs.push(['admin','แอดมิน']);else if(tab==='admin')tab='view';
+ const tabs=[['home','หน้าแรก'],['fresh','หนังใหม่'],['featured','หนังแนะนำ'],['category','หมวดหมู่'],['creator','ผู้สร้าง'],['account','บัญชี']];
+ if(me?.is_admin)tabs.push(['admin','แอดมิน']);else if(tab==='admin')tab='home';
  $('nav').innerHTML=tabs.map(([k,l])=>btn('tab',k,l,tab===k?'on':'')).join('');
- $('app').innerHTML={view,creator,account,admin}[tab]()}
+ $('app').className=open||['creator','account','admin'].includes(tab)?'narrow':'';
+ $('app').innerHTML=open?detail():{home,fresh,featured,category,creator,account,admin}[tab]()}
 
 async function put(bucket,file){
  const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -114,7 +141,10 @@ async function put(bucket,file){
 
 const A={
  tab(v){tab=v;open=video=null},
- open(v){open=+v;video=null},
+ open(v){open=+v;video=null;scrollTo(0,0)},
+ cat(v){cat=v},
+ async savecat(v){const s=series.find(x=>x.id===+v);ok(await db.rpc('admin_set_series',{sid:s.id,cat:$('cat-'+v).value,feat:s.featured}));await load();say('บันทึกแล้ว')},
+ async feature(v){const s=series.find(x=>x.id===+v);ok(await db.rpc('admin_set_series',{sid:s.id,cat:$('cat-'+v).value,feat:!s.featured}));await load()},
  back(){open=video=null},
  async play(v){const e=eps.find(x=>x.id===+v);
   video=ok(await db.storage.from('videos').createSignedUrl(e.video_path,3600)).signedUrl},
@@ -135,7 +165,7 @@ const A={
   const free=Math.max(0,parseInt($('ufree').value)||0);
   const video_path=await put('videos',file);
   if(id==='new'){const cover_path=pic?await put('covers',pic):null;
-   id=ok(await db.from('series').insert({title,free_count:free,cover_path}).select().single()).id}
+   id=ok(await db.from('series').insert({title,free_count:free,cover_path,category:$('ucat').value}).select().single()).id}
   ok(await db.from('episodes').insert({series_id:+id,video_path}));
   await load();say('อัปโหลดแล้ว รอแอดมินอนุมัติ')},
  async approve(v){ok(await db.rpc('review_episode',{ep:+v,ok:true}));video=null;await load()},

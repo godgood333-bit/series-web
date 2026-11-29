@@ -58,6 +58,8 @@ a.share{color:#fff;text-decoration:none;border:1px solid #33333f;border-radius:8
 .epbox{position:relative;height:62px;font-size:17px;font-weight:500;border:0;border-radius:12px;background:#1d1d25}
 .epbox.on{background:#e5484d;color:#fff}.epbox small{display:block;font-size:9px}
 .lock{position:absolute;top:-6px;right:-4px;font-size:11px;background:#ffc53d;border-radius:6px;padding:0 4px}
+.channel{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;margin:10px 0;border-radius:14px;background:#15151c}
+.channel>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}.avatar{width:42px;height:42px;flex:none;border-radius:50%;background:#e5484d;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700}
 #msg{position:fixed;bottom:16px;left:12px;right:12px;max-width:600px;margin:auto;background:#fff;color:#111;padding:10px;border-radius:10px;text-align:center;z-index:3}
 #msg:empty{display:none}
 </style>
@@ -84,7 +86,18 @@ const price=n=>Number(n).toFixed(2).replace(/\.00$/,'');
 const planList=()=>[['vip_week','รายสัปดาห์',cfg.vip_week_price,'7 วัน'],['vip','รายเดือน',cfg.vip_price,'เดือน'],['vip_quarter','ราย 3 เดือน',cfg.vip_quarter_price,'3 เดือน']];
 const plans=()=>`<section class="banner"><b>แพ็กเกจสมาชิก VIP ดูได้ทุกตอน</b>${planList().map(([k,n,v,d])=>`<button class="plan${k==='vip'?' hot':''}" data-a="plan" data-v="${k}">${k==='vip'?'<span class="badge">แพ็กเกจยอดนิยม</span>':''}<span>${n}</span><span><b class="price">${v}</b> บาท / ${d}</span><span class="play">${vip()?'เป็น VIP แล้ว':'สมัคร'}</span></button>`).join('')}<div class="sub">โหมดทดสอบ ยังไม่ตัดเงินจริง</div></section>`;
 const LANGS={th:'ไทย',en:'English',zh:'中文',ja:'日本語',ko:'한국어',vi:'Tiếng Việt',id:'Indonesia',es:'Español'};
-let subList=[],tracks=[],playing=null;
+let subList=[],tracks=[],playing=null,channels=[],channelId=null;
+const viewsOf=s=>eps.filter(e=>e.series_id===s.id).reduce((a,e)=>a+Number(e.views||0),0);
+const num=n=>Number(n).toLocaleString('th-TH',{notation:n>=10000?'compact':'standard'});
+const channelName=id=>channels.find(c=>c.owner===id)?.name;
+function channelCard(s){const name=channelName(s.owner);if(!name)return '';
+ const count=shown().filter(x=>x.owner===s.owner).length;
+ return `<button class="channel" data-a="channel" data-v="${s.owner}"><span class="avatar">${esc([...name][0])}</span><span><b>${esc(name)}</b><span class="sub">${count} เรื่อง</span></span><span>›</span></button>`}
+function channelPage(){const list=shown().filter(s=>s.owner===channelId);
+ return `<h2>ช่อง ${esc(channelName(channelId)||'')}</h2><div class="muted">${list.length} เรื่อง · ${num(list.reduce((a,s)=>a+viewsOf(s),0))} วิว</div><div style="margin-top:14px">${grid(list,'ยังไม่มีผลงาน')}</div>`}
+async function countView(id){const k='view-'+id,day=new Date().toDateString(),e=eps.find(x=>x.id===id);
+ if(!e||e.status!=='approved'||store(k)===day||me?.is_admin||series.find(s=>s.id===e.series_id)?.owner===user?.id)return;
+ const res=await db.rpc('add_view',{ep:id});if(!res.error){store(k,day);e.views=Number(e.views||0)+1}}
 function toVtt(text){let t=text.replace(/^﻿/,'').replace(/\r\n?/g,'\n').trim();
  if(!t.startsWith('WEBVTT'))t='WEBVTT\n\n'+t.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g,'$1.$2');
  if(!/\d{2}:\d{2}[.:]\d{2,3}.*-->/.test(t))throw new Error('ไฟล์ซับไม่ถูกต้อง ต้องเป็น .srt หรือ .vtt');
@@ -108,6 +121,7 @@ async function load(){
  user=(await db.auth.getSession()).data.session?.user||null;
  cfg=ok(await db.from('settings').select('*').single());
  categories=ok(await db.from('categories').select('*').order('id'));
+ channels=ok(await db.from('channels').select('*'));
  menus=ok(await db.from('menus').select('*').order('id'));
  series=ok(await db.from('series').select('*').order('created_at',{ascending:false}));
  eps=ok(await db.from('episodes').select('*').order('n'));
@@ -137,7 +151,7 @@ const options=sel=>[...new Set([...allCats(),sel])].map(c=>`<option${c===sel?' s
 function menuPage(){const m=menus.find(x=>'m'+x.id===tab);return `<h2>${esc(m.name)}</h2>`+grid(shown().filter(s=>s.category===m.name),'ยังไม่มีหนังในเมนูนี้')}
 const published=s=>eps.filter(e=>e.series_id===s.id&&e.status==='approved');
 const latest=s=>Math.max(...published(s).map(e=>Date.parse(e.created_at)));
-const card=s=>`<button class="item" data-a="open" data-v="${s.id}"><span class="poster" ${cover(s)}><span class="tag">ฟรี ${Math.min(s.free_count,published(s).length)} ตอน</span></span><span class="name">${esc(s.title)}</span><span class="sub">${esc(s.category)} · ${published(s).length} ตอน</span></button>`;
+const card=s=>`<button class="item" data-a="open" data-v="${s.id}"><span class="poster" ${cover(s)}><span class="tag">ฟรี ${Math.min(s.free_count,published(s).length)} ตอน</span></span><span class="name">${esc(s.title)}</span><span class="sub">${published(s).length} ตอน · ${num(viewsOf(s))} วิว</span>${channelName(s.owner)?`<span class="sub">${esc(channelName(s.owner))}</span>`:''}</button>`;
 const grid=(list,empty)=>list.length?`<div class="grid">${list.map(card).join('')}</div>`:`<div class="card muted">${empty}</div>`;
 const shown=()=>series.filter(s=>published(s).length).sort((a,b)=>latest(b)-latest(a));
 function home(){const all=shown(),rec=all.filter(s=>s.featured);
@@ -152,7 +166,7 @@ const category=()=>`<h2>หมวดหมู่หนัง</h2><div class="chi
 function detail(){
  const s=series.find(x=>x.id===open);
   const list=eps.filter(e=>e.series_id===open&&e.status==='approved'),now=video&&list.find(e=>e.id===playing);
-  return btn('back','','‹ กลับ')+(s.cover_path?`<span class="poster big" role="img" aria-label="รูปปก" ${cover(s)}></span>`:'')+`<h2>${esc(s.title)}</h2><div class="row"><span class="muted">${esc(s.category)}</span>${btn('share',s.id,'↗ แชร์')}</div>`+sharePanel()+(s.synopsis?`<p class="syn">${esc(s.synopsis)}</p>`:'')+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
+  return btn('back','','‹ กลับ')+(s.cover_path?`<span class="poster big" role="img" aria-label="รูปปก" ${cover(s)}></span>`:'')+`<h2>${esc(s.title)}</h2><div class="row"><span class="muted">${esc(s.category)} · ${num(viewsOf(s))} วิว</span>${btn('share',s.id,'↗ แชร์')}</div>`+sharePanel()+channelCard(s)+(s.synopsis?`<p class="syn">${esc(s.synopsis)}</p>`:'')+(me?`<div class="muted">เหรียญ ${me.coins}${vip()?' · VIP':''}</div>`:'')
   +player()
   +(list.length?`<div class="row head"><h2>ตอนทั้งหมด</h2><span class="muted">${list.length} ตอน</span></div>${now?`<div class="muted">กำลังเล่น ${epName(now)}</div>`:''}<div class="epgrid">${list.map(e=>{const can=e.n<=s.free_count||vip()||unlocks.includes(e.id),on=now&&now.id===e.id;
     return `<button class="epbox${on?' on':''}" data-a="${can?'play':'unlock'}" data-v="${e.id}" aria-label="${epName(e)}${can?'':' ล็อกอยู่'}">${e.n}${on?'<small>▮▮▮</small>':''}${can?'':'<span class="lock">🔒</span>'}</button>`}).join('')}</div>${list.some(e=>e.n>s.free_count)&&!vip()?`<div class="muted">🔒 ปลดล็อกตอนละ ${cfg.ep_price} เหรียญ หรือสมัคร VIP</div>`:''}`:'<div class="card muted">ยังไม่มีตอนที่เผยแพร่</div>')}
@@ -173,10 +187,10 @@ function creator(){
  if(!user)return '<div class="card">เข้าสู่ระบบที่เมนู "บัญชี" ก่อน</div>';
  const mine=series.filter(s=>s.owner===user.id);
  const th={draft:'ยังไม่อัปโหลด',pending:'รออนุมัติ',approved:'เผยแพร่แล้ว',rejected:'ไม่ผ่าน อัปใหม่ได้'};
- return `<h2>เรื่องของฉัน</h2>`+(mine.map(s=>{const list=eps.filter(e=>e.series_id===s.id);
-  return `<details class="card" id="d-${s.id}"${openCards.has(s.id)?' open':''}><summary><b>${esc(s.title)}</b> <span class="muted">${list.filter(e=>e.video_path).length}/${list.length} ตอนมีวิดีโอ</span></summary>
+ return `<h2>ช่องของฉัน</h2><div class="card"><label>ชื่อช่อง (2-40 ตัวอักษร)<input id="chn" maxlength="40" value="${esc(channelName(user.id)||'')}"></label>${btn('savechannel','','บันทึกชื่อช่อง','p')}<div class="muted">ยอดวิวรวม ${num(mine.reduce((a,s)=>a+viewsOf(s),0))}</div></div><h2>เรื่องของฉัน</h2>`+(mine.map(s=>{const list=eps.filter(e=>e.series_id===s.id);
+  return `<details class="card" id="d-${s.id}"${openCards.has(s.id)?' open':''}><summary><b>${esc(s.title)}</b> <span class="muted">${list.filter(e=>e.video_path).length}/${list.length} ตอนมีวิดีโอ · ${num(viewsOf(s))} วิว</span></summary>
   <label>เรื่องย่อ<textarea id="syn-${s.id}" rows="3" maxlength="1000">${esc(s.synopsis)}</textarea></label>
-  ${list.map(e=>`<div class="ep"><div class="edit"><span>EP ${e.n}</span><input id="ept-${e.id}" maxlength="100" placeholder="ชื่อตอน" value="${esc(e.title)}"></div><div class="muted">${th[e.status]}</div>${['draft','rejected'].includes(e.status)?`<div class="edit"><input id="f-${e.id}" type="file" accept="video/mp4,video/webm">${btn('upload',e.id,'อัปโหลด','p')}</div>`:''}${e.video_path?`<div class="muted">ซับที่มี: ${subList.filter(x=>x.episode_id===e.id).map(x=>LANGS[x.lang]).join(', ')||'ยังไม่มี'}</div><div class="edit"><select id="subl-${e.id}">${Object.entries(LANGS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="subf-${e.id}" type="file" accept=".srt,.vtt">${btn('addsub',e.id,'อัปซับ')}</div>`:''}</div>`).join('')}
+  ${list.map(e=>`<div class="ep"><div class="edit"><span>EP ${e.n}</span><input id="ept-${e.id}" maxlength="100" placeholder="ชื่อตอน" value="${esc(e.title)}"></div><div class="muted">${th[e.status]}${e.status==='approved'?' · '+num(e.views||0)+' วิว':''}</div>${['draft','rejected'].includes(e.status)?`<div class="edit"><input id="f-${e.id}" type="file" accept="video/mp4,video/webm">${btn('upload',e.id,'อัปโหลด','p')}</div>`:''}${e.video_path?`<div class="muted">ซับที่มี: ${subList.filter(x=>x.episode_id===e.id).map(x=>LANGS[x.lang]).join(', ')||'ยังไม่มี'}</div><div class="edit"><select id="subl-${e.id}">${Object.entries(LANGS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="subf-${e.id}" type="file" accept=".srt,.vtt">${btn('addsub',e.id,'อัปซับ')}</div>`:''}</div>`).join('')}
   ${btn('savenames',s.id,'บันทึกชื่อตอนและเรื่องย่อ','p')}
   <label>เพิ่มจำนวนตอน<input class="count" data-box="more-${s.id}" data-from="${list.length+1}" id="count-${s.id}" type="number" min="0" max="100"></label><div id="more-${s.id}"></div>${btn('addeps',s.id,'เพิ่มตอน')}</details>`}).join('')||'<div class="card muted">ยังไม่มีเรื่อง</div>')
  +`<h2>สร้างเรื่องใหม่</h2><div class="card"><label>ชื่อเรื่อง<input id="un" maxlength="80"></label>
@@ -250,11 +264,11 @@ function render(){
  const tabs=[['home','หน้าแรก'],['fresh','หนังใหม่'],['featured','หนังแนะนำ'],['category','หมวดหมู่'],['subscribe','สมัครสมาชิก'],['creator','ผู้สร้าง'],['affiliate','Affiliate'],...(user?[['income','รายได้']]:[]),['account','บัญชี']];
  if(me?.is_admin)tabs.push(['admin','แอดมิน']);else if(tab==='admin')tab='home';
  tabs.splice(4,0,...menus.map(m=>['m'+m.id,esc(m.name),m.url]));
- const hidden=['copyright','creatorterms'];
+ const hidden=['copyright','creatorterms','channel'];
  if(!tabs.some(t=>t[0]===tab)&&!hidden.includes(tab))tab='home';
  $('nav').innerHTML=tabs.map(([k,l,url])=>url?`<a href="${esc(url)}" target="_blank" rel="noopener">${l}</a>`:btn('tab',k,l,tab===k?'on':'')).join('');
  $('app').className=open||['creator','affiliate','income','account','admin','subscribe','copyright','creatorterms'].includes(tab)?'narrow':'';
- $('app').innerHTML=open?detail():({home,fresh,featured,category,subscribe,copyright,creatorterms,creator,affiliate,income,account,admin}[tab]||menuPage)();
+ $('app').innerHTML=open?detail():({home,fresh,featured,category,channel:channelPage,subscribe,copyright,creatorterms,creator,affiliate,income,account,admin}[tab]||menuPage)();
  // แถบราคาอยู่ท้ายหน้าเสมอ
  if(open||tab==='subscribe'||(!vip()&&!['creator','affiliate','income','admin','copyright','creatorterms'].includes(tab)))$('app').insertAdjacentHTML('beforeend',plans());
  $('foot').innerHTML=`<div>${tabs.map(([k,l,url])=>url?`<a href="${esc(url)}" target="_blank" rel="noopener">${l}</a>`:btn('tab',k,l)).join('')}</div><div class="legal">${btn('tab','copyright','แจ้งละเมิดลิขสิทธิ์')}${btn('tab','creatorterms','เงื่อนไขการลงหนัง')}</div>`}
@@ -290,7 +304,7 @@ const A={
  async feature(v){const s=series.find(x=>x.id===+v);ok(await db.rpc('admin_set_series',{sid:s.id,cat:$('cat-'+v).value,feat:!s.featured}));await load()},
  back(){open=video=share=null},
  async play(v){const e=eps.find(x=>x.id===+v);
-  video=ok(await db.storage.from('videos').createSignedUrl(e.video_path,3600)).signedUrl;await loadTracks(e.id);playing=e.id},
+  video=ok(await db.storage.from('videos').createSignedUrl(e.video_path,3600)).signedUrl;await loadTracks(e.id);playing=e.id;await countView(e.id)},
  sub(v){for(const t of document.querySelector('video').textTracks)t.mode=t.language===v?'showing':'disabled'},
  async addsub(v){const file=$('subf-'+v).files[0];if(!file)throw new Error('กรุณาเลือกไฟล์ซับ');
   if(file.size>600000)throw new Error('ไฟล์ซับใหญ่เกินไป');
@@ -318,6 +332,10 @@ const A={
   const r=await db.rpc('add_drafts',{sid:id,titles});await load();ok(r);say('สร้างเรื่องแล้ว อัปโหลดวิดีโอได้เลย')},
  async addeps(v){if(!countOf('count-'+v))throw new Error('กรุณาใส่จำนวนตอน');
   ok(await db.rpc('add_drafts',{sid:+v,titles:names('more-'+v)}));await load();say('เพิ่มตอนแล้ว')},
+ channel(v){channelId=v;tab='channel';open=video=share=null;scrollTo(0,0)},
+ async savechannel(){const name=$('chn').value.trim();if(name.length<2)throw new Error('ชื่อช่องอย่างน้อย 2 ตัวอักษร');
+  const q=db.from('channels'),res=channelName(user.id)?await q.update({name}).eq('owner',user.id):await q.insert({owner:user.id,name});
+  if(res.error?.code==='23505')throw new Error('ชื่อช่องนี้มีคนใช้แล้ว');ok(res);await load();say('บันทึกชื่อช่องแล้ว')},
  async savenames(v){await saveSeries(+v);await load();say('บันทึกแล้ว')},
  async upload(v){const file=$('f-'+v).files[0],e=eps.find(x=>x.id===+v);
   if(!file)throw new Error('กรุณาเลือกวิดีโอ');
